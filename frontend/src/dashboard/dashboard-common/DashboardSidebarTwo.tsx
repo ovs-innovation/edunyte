@@ -28,6 +28,12 @@ const sidebar_data: DataType[] = [
             title: "dashboard.dashboard",
          },
          {
+            id: 2,
+            link: "/my-assignments",
+            icon: "fas fa-tasks",
+            title: "dashboard.assignments_tests",
+         },
+         {
             id: 4,
             link: "/my-wishlist",
             icon: "skillgro-label",

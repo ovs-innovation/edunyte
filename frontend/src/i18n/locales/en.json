@@ -67,6 +67,7 @@
     "registration_failed": "Registration failed",
     "my_account": "My Account",
     "dashboard": "Dashboard",
+    "assignments_tests": "Assignments & Tests",
     "profile": "Profile",
     "home": "Home",
     "categories": "Categories",
@@ -776,6 +777,7 @@
   "dashboard": {
     "welcome": "Welcome",
     "dashboard": "Dashboard",
+    "assignments_tests": "Assignments & Tests",
     "student": "Student",
     "wishlist": "Wishlist",
     "order_history": "Order History",

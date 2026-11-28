@@ -27,6 +27,7 @@ import currencyRoutes from "./routes/currencyRoutes.js";
 import translationRoutes from "./routes/translationRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import assignmentRoutes from "./routes/assignmentRoutes.js";
 import { ensureDefaultRoles } from "./controllers/roleController.js";
 
 const app = express();
@@ -87,6 +88,9 @@ app.use("/api/payments", paymentRoutes);
 
 // Notification routes
 app.use("/api/notifications", notificationRoutes);
+
+// Assignment and test routes (for teachers & students)
+app.use("/api/assignments", assignmentRoutes);
 
 app.use(errorHandler);
 

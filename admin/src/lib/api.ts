@@ -570,6 +570,8 @@ export const TeacherCourseJoinAPI = {
     }),
 };
 
+export const TeacherCourseAPI = TeacherCourseJoinAPI;
+
 // ==================== Student Course Browsing APIs ====================
 
 export const StudentCoursesAPI = {
@@ -982,5 +984,147 @@ export const LecturesAPI = {
     );
   },
 };
+
+export interface AssignmentQuestion {
+  _id?: string;
+  questionText: string;
+  questionType: "mcq" | "text" | "file_upload";
+  options?: string[];
+  correctAnswer?: string;
+  marks: number;
+}
+
+export interface AssignmentItem {
+  _id: string;
+  title: string;
+  description?: string;
+  type: "homework" | "test";
+  courseId: {
+    _id: string;
+    name: any;
+    image?: string;
+    slug?: string;
+  };
+  teacherId: string;
+  assignedTo: "all" | "specific";
+  assignedStudentIds?: any[];
+  dueDate?: string;
+  totalMarks: number;
+  passingMarks: number;
+  duration?: number;
+  questions?: AssignmentQuestion[];
+  attachments?: { name: string; url: string; size?: number }[];
+  status: "published" | "draft" | "closed";
+  stats?: {
+    totalAssigned: number;
+    totalSubmissions: number;
+    gradedSubmissions: number;
+    pendingEvaluation: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssignmentSubmissionItem {
+  _id: string;
+  assignmentId: string | AssignmentItem;
+  studentId: {
+    _id: string;
+    name: string;
+    email: string;
+    profilePicture?: string;
+  };
+  courseId: string;
+  teacherId: string;
+  submissionType: "homework" | "test";
+  answers: {
+    questionIndex: number;
+    questionText: string;
+    questionType: string;
+    selectedOption?: string;
+    textAnswer?: string;
+    fileUrl?: string;
+    isCorrect?: boolean;
+    marksObtained?: number;
+    maxMarks?: number;
+  }[];
+  submissionText?: string;
+  attachments?: { name: string; url: string; size?: number }[];
+  status: "submitted" | "graded" | "in_progress";
+  totalScore: number;
+  totalMarks: number;
+  percentage: number;
+  passed: boolean;
+  feedback?: string;
+  timeSpentSeconds?: number;
+  gradedBy?: { _id: string; name: string };
+  gradedAt?: string;
+  submittedAt: string;
+}
+
+export const AssignmentsAPI = {
+  list: (params?: { courseId?: string; type?: string; status?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.courseId) q.append("courseId", params.courseId);
+    if (params?.type) q.append("type", params.type);
+    if (params?.status) q.append("status", params.status);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiFetch<{ success: boolean; assignments: AssignmentItem[]; count: number }>(`/assignments/teacher${qs}`);
+  },
+  get: (id: string) => apiFetch<{ success: boolean; assignment: AssignmentItem }>(`/assignments/teacher/${id}`),
+  create: (data: any) =>
+    apiFetch<{ success: boolean; message: string; assignment: AssignmentItem }>(`/assignments/teacher`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: any) =>
+    apiFetch<{ success: boolean; message: string; assignment: AssignmentItem }>(`/assignments/teacher/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) =>
+    apiFetch<{ success: boolean; message: string }>(`/assignments/teacher/${id}`, {
+      method: "DELETE",
+    }),
+  getEnrolledStudents: (courseId: string) =>
+    apiFetch<{ success: boolean; students: { _id: string; name: string; email: string; profilePicture?: string }[]; count: number }>(
+      `/assignments/teacher/course/${courseId}/students`
+    ),
+  getSubmissions: (id: string) =>
+    apiFetch<{
+      success: boolean;
+      assignment: AssignmentItem;
+      submissions: AssignmentSubmissionItem[];
+      pendingStudents: { _id: string; name: string; email: string; profilePicture?: string }[];
+      stats: { totalAssigned: number; submittedCount: number; pendingCount: number; gradedCount: number };
+    }>(`/assignments/teacher/${id}/submissions`),
+  gradeSubmission: (
+    submissionId: string,
+    data: { questionScores?: any[]; totalScore?: number; feedback?: string }
+  ) =>
+    apiFetch<{ success: boolean; message: string; submission: AssignmentSubmissionItem }>(
+      `/assignments/teacher/submissions/${submissionId}/grade`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+  uploadFile: async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${API_URL}/assignments/upload`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || "File upload failed");
+    return json.file as { name: string; url: string; size: number };
+  },
+};
+
 
 

@@ -9,6 +9,7 @@ import {
   Settings,
   BarChart3,
   FileText,
+  FileCheck,
   ChevronLeft,
   Menu,
   Gauge,
@@ -66,6 +67,7 @@ const teacherNavItems = [
   { to: '/teacher/my-courses', icon: BookOpen, label: 'My Courses', permission: 'teacher_courses.view' as const },
   { to: '/teacher/availability', icon: Calendar, label: 'Availability', permission: 'teacher_courses.view' as const },
   { to: '/teacher/bookings', icon: Calendar, label: 'My Bookings', permission: 'teacher_courses.view' as const },
+  { to: '/teacher/assignments', icon: FileCheck, label: 'Assignments & Tests', permission: 'teacher_courses.view' as const },
   { to: '/students', icon: UserCircle, label: 'My Students', permission: 'students.view' as const },
   { to: '/analytics', icon: BarChart3, label: 'Analytics', permission: 'analytics.view' as const },
 ];

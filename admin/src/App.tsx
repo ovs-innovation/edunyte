@@ -33,6 +33,7 @@ const TeacherJoinCoursePage = lazy(() => import("./pages/TeacherJoinCoursePage")
 const TeacherMyCoursesPage = lazy(() => import("./pages/TeacherMyCoursesPage"));
 const TeacherAvailabilityPage = lazy(() => import("./pages/TeacherAvailabilityPage"));
 const TeacherBookingsPage = lazy(() => import("./pages/TeacherBookingsPage"));
+const TeacherAssignmentsPage = lazy(() => import("./pages/TeacherAssignmentsPage"));
 const PaymentsPage = lazy(() => import("./pages/PaymentsPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -233,6 +234,14 @@ const App = () => (
                       element={
                         <ProtectedRoute>
                           <TeacherBookingsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/teacher/assignments"
+                      element={
+                        <ProtectedRoute>
+                          <TeacherAssignmentsPage />
                         </ProtectedRoute>
                       }
                     />

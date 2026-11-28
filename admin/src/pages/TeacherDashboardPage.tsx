@@ -18,7 +18,8 @@ import {
   Calendar,
   AlertCircle,
   Pencil,
-  ArrowLeft
+  ArrowLeft,
+  FileCheck,
 } from 'lucide-react';
 import { useRole } from '@/contexts/RoleContext';
 import { TeacherProfileAPI, ApiTeacherProfile } from '@/lib/api';
@@ -317,6 +318,14 @@ const TeacherDashboardPage = () => {
                   >
                     <Users className="h-4 w-4 sm:h-5 sm:w-5" />
                     <span>My Students</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-auto py-3 sm:py-4 flex-col gap-1.5 sm:gap-2 text-xs sm:text-sm"
+                    onClick={() => navigate('/teacher/assignments')}
+                  >
+                    <FileCheck className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
+                    <span>Assignments &amp; Tests</span>
                   </Button>
                   <Button
                     variant="outline"

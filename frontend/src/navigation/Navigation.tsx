@@ -46,6 +46,7 @@ const MyLessions = React.lazy(() => import('../pages/MyLessions'));
 const StudentWishlist = React.lazy(() => import('../pages/StudentWishlist'));
 const StudentReview = React.lazy(() => import('../pages/StudentReview'));
 const StudentAttempt = React.lazy(() => import('../pages/StudentAttempt'));
+const StudentAssignments = React.lazy(() => import('../pages/StudentAssignments'));
 const StudentHistory = React.lazy(() => import('../pages/StudentHistory'));
 const StudentSetting = React.lazy(() => import('../pages/StudentSetting'));
 const BookingCheckout = React.lazy(() => import('../pages/BookingCheckout'));
@@ -118,7 +119,8 @@ const AppNavigation = () => {
                <Route path="/my-lessions" element={<ProtectedRoute><MyLessions /></ProtectedRoute>} />
                <Route path="/my-wishlist" element={<ProtectedRoute><StudentWishlist /></ProtectedRoute>} />
                <Route path="/my-review" element={<ProtectedRoute><StudentReview /></ProtectedRoute>} />
-               <Route path="/my-attempts" element={<ProtectedRoute><StudentAttempt /></ProtectedRoute>} />
+               <Route path="/my-attempts" element={<ProtectedRoute><StudentAssignments defaultTab="test" /></ProtectedRoute>} />
+               <Route path="/my-assignments" element={<ProtectedRoute><StudentAssignments /></ProtectedRoute>} />
                <Route path="/my-history" element={<ProtectedRoute><StudentHistory /></ProtectedRoute>} />
                <Route path="/my-profile-setting" element={<ProtectedRoute><StudentSetting /></ProtectedRoute>} />
         <Route path="/faq-one" element={<FaqOnePage />} />
