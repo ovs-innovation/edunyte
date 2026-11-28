@@ -423,25 +423,50 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
         >
           <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content shadow-lg border-0" style={{ borderRadius: "14px" }}>
-              <div className="modal-header bg-light border-bottom">
-                <div>
-                  <span
-                    className="badge mb-1 text-white"
-                    style={{ backgroundColor: selectedAssignment.type === "test" ? "#8b5cf6" : "#0284c7" }}
-                  >
-                    {selectedAssignment.type === "test" ? "Test Assessment" : "Homework Task"}
-                  </span>
-                  <h5 className="modal-title mb-0" style={{ fontWeight: "700" }}>
+              <div className="modal-header border-bottom p-4" style={{ backgroundColor: "#ffffff", borderRadius: "14px 14px 0 0" }}>
+                <div className="w-100">
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <span
+                      className="badge text-white px-3 py-1.5"
+                      style={{
+                        backgroundColor: selectedAssignment.type === "test" ? "#8b5cf6" : "#0284c7",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        borderRadius: "20px",
+                      }}
+                    >
+                      {selectedAssignment.type === "test" ? "Test Assessment" : "Homework Task"}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-close"
+                      onClick={() => setIsModalOpen(false)}
+                      aria-label="Close"
+                      style={{ padding: "8px" }}
+                    ></button>
+                  </div>
+                  <h4 className="modal-title mb-2 text-dark" style={{ fontWeight: "700", fontSize: "20px" }}>
                     {selectedAssignment.title}
-                  </h5>
-                  <p className="text-muted small mb-0">Total Marks: {selectedAssignment.totalMarks}</p>
+                  </h4>
+                  <div className="d-flex flex-wrap gap-2 align-items-center">
+                    <span className="badge bg-light text-secondary border px-2.5 py-1.5" style={{ fontSize: "12px", fontWeight: 500 }}>
+                      <i className="fas fa-award text-primary me-1"></i>
+                      Total Marks: <strong className="text-dark ms-1">{selectedAssignment.totalMarks}</strong>
+                    </span>
+                    {selectedAssignment.passingMarks && (
+                      <span className="badge bg-light text-secondary border px-2.5 py-1.5" style={{ fontSize: "12px", fontWeight: 500 }}>
+                        <i className="fas fa-check-circle text-success me-1"></i>
+                        Passing: <strong className="text-dark ms-1">{selectedAssignment.passingMarks}</strong>
+                      </span>
+                    )}
+                    {selectedAssignment.duration > 0 && (
+                      <span className="badge bg-light text-secondary border px-2.5 py-1.5" style={{ fontSize: "12px", fontWeight: 500 }}>
+                        <i className="fas fa-clock text-warning me-1"></i>
+                        Duration: <strong className="text-dark ms-1">{selectedAssignment.duration} mins</strong>
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setIsModalOpen(false)}
-                  aria-label="Close"
-                ></button>
               </div>
 
               <div className="modal-body p-4">
@@ -589,21 +614,29 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                   <form onSubmit={handleSubmitAttempt}>
                     {/* Instructions */}
                     {modalDetails?.assignment?.description && (
-                      <div className="alert alert-secondary p-3 mb-4">
-                        <h6 className="alert-heading small fw-bold mb-1">
-                          <i className="fas fa-info-circle me-1"></i> Instructions:
-                        </h6>
-                        <p className="small mb-0" style={{ whiteSpace: "pre-wrap" }}>
-                          {modalDetails.assignment.description}
-                        </p>
+                      <div
+                        className="p-3 mb-4 rounded-3 d-flex align-items-start gap-2.5"
+                        style={{
+                          backgroundColor: "#f8fafc",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "10px",
+                        }}
+                      >
+                        <i className="fas fa-info-circle text-primary mt-1" style={{ fontSize: "16px" }}></i>
+                        <div>
+                          <strong className="small text-dark d-block mb-1">Instructions &amp; Overview:</strong>
+                          <p className="small text-secondary mb-0" style={{ whiteSpace: "pre-wrap", lineHeight: "1.5" }}>
+                            {modalDetails.assignment.description}
+                          </p>
+                        </div>
                       </div>
                     )}
 
                     {/* Teacher attachments to download */}
                     {modalDetails?.assignment?.attachments?.length > 0 && (
                       <div className="mb-4">
-                        <label className="form-label small fw-bold text-muted">
-                          Reference Material / Question Paper:
+                        <label className="form-label small fw-bold text-muted mb-2">
+                          <i className="fas fa-paperclip me-1 text-primary"></i> Reference Material / Question Paper:
                         </label>
                         <div className="d-flex gap-2 flex-wrap">
                           {modalDetails.assignment.attachments.map((att: any, idx: number) => (
@@ -612,10 +645,11 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                               href={att.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="btn btn-sm btn-outline-secondary"
+                              className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1.5"
+                              style={{ borderRadius: "8px", padding: "6px 12px" }}
                             >
-                              <i className="fas fa-download me-1 text-primary"></i>
-                              {att.name || "Download Resource"}
+                              <i className="fas fa-download text-primary"></i>
+                              <span>{att.name || "Download Resource"}</span>
                             </a>
                           ))}
                         </div>
@@ -624,71 +658,209 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
 
                     {/* Test Countdown Timer Header */}
                     {selectedAssignment.type === "test" && timeRemaining !== null && (
-                      <div className="p-3 bg-dark text-white rounded-3 d-flex justify-content-between align-items-center mb-4">
-                        <span className="small fw-bold">
-                          <i className="fas fa-stopwatch me-1 text-warning"></i> Timed Test
-                        </span>
-                        <span
-                          className={`badge ${
-                            timeRemaining < 300 ? "bg-danger" : "bg-warning text-dark"
-                          }`}
-                          style={{ fontSize: "14px", padding: "6px 12px" }}
-                        >
-                          Time Left: {formatTimer(timeRemaining)}
-                        </span>
+                      <div
+                        className="p-3 rounded-3 d-flex justify-content-between align-items-center mb-4"
+                        style={{
+                          background: timeRemaining < 300
+                            ? "linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)"
+                            : "linear-gradient(135deg, #1e293b 0%, #0f172a 100%)",
+                          border: timeRemaining < 300 ? "1px solid #f87171" : "none",
+                          color: timeRemaining < 300 ? "#991b1b" : "#ffffff",
+                          boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
+                        }}
+                      >
+                        <div className="d-flex align-items-center gap-2.5">
+                          <span
+                            className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                            style={{
+                              width: "36px",
+                              height: "36px",
+                              backgroundColor: timeRemaining < 300 ? "rgba(239, 68, 68, 0.15)" : "rgba(255, 255, 255, 0.12)",
+                              color: timeRemaining < 300 ? "#dc2626" : "#fbbf24",
+                            }}
+                          >
+                            <i className="fas fa-stopwatch fa-lg"></i>
+                          </span>
+                          <div>
+                            <span className="small fw-bold d-block" style={{ lineHeight: "1.2" }}>
+                              Timed Assessment
+                            </span>
+                            <span style={{ opacity: 0.75, fontSize: "11px" }}>
+                              {timeRemaining < 300 ? "⚠️ Time is almost up! Review and submit." : "Answers will auto-submit when timer expires"}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <span
+                            className="badge px-3 py-2 fw-bold"
+                            style={{
+                              fontSize: "15px",
+                              letterSpacing: "1px",
+                              backgroundColor: timeRemaining < 300 ? "#ef4444" : "rgba(255, 255, 255, 0.15)",
+                              color: "#ffffff",
+                              border: timeRemaining < 300 ? "none" : "1px solid rgba(255, 255, 255, 0.25)",
+                              fontFamily: "monospace",
+                              borderRadius: "8px",
+                            }}
+                          >
+                            <i className="far fa-clock me-1.5"></i>
+                            {formatTimer(timeRemaining)}
+                          </span>
+                        </div>
                       </div>
                     )}
 
                     {/* ============ TEST QUESTIONS ============ */}
                     {selectedAssignment.type === "test" &&
                       modalDetails?.assignment?.questions?.length > 0 && (
-                        <div className="space-y-4 mb-4">
-                          <h6 className="fw-bold mb-3">Questions:</h6>
+                        <div className="mb-4">
+                          <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                            <h6 className="fw-bold mb-0 text-dark">
+                              <i className="fas fa-list-ol text-primary me-2"></i>
+                              Questions ({modalDetails.assignment.questions.length})
+                            </h6>
+                            <span className="small text-muted">
+                              Answered: <strong className="text-primary">{testAnswers.filter(a => a.selectedOption || a.textAnswer?.trim()).length}</strong> / {modalDetails.assignment.questions.length}
+                            </span>
+                          </div>
+
                           {modalDetails.assignment.questions.map((q: any, idx: number) => {
                             const curAns = testAnswers.find((a) => a.questionIndex === idx);
 
                             return (
-                              <div key={idx} className="card p-3 mb-3 border">
-                                <div className="d-flex justify-content-between mb-2">
-                                  <h6 className="card-subtitle small fw-bold text-dark">
-                                    Q{idx + 1}: {q.questionText}
-                                  </h6>
-                                  <span className="badge bg-light text-dark border">
+                              <div
+                                key={idx}
+                                className="p-3 p-md-4 mb-3 rounded-3"
+                                style={{
+                                  backgroundColor: "#ffffff",
+                                  border: "1px solid #e2e8f0",
+                                  boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+                                  borderRadius: "12px",
+                                }}
+                              >
+                                <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+                                  <div className="d-flex align-items-start gap-2.5">
+                                    <span
+                                      className="badge rounded-pill mt-0.5"
+                                      style={{
+                                        backgroundColor: "#e0e7ff",
+                                        color: "#4338ca",
+                                        fontSize: "12px",
+                                        fontWeight: 700,
+                                        padding: "4px 10px",
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      Q{idx + 1}
+                                    </span>
+                                    <h6 className="mb-0 fw-bold text-dark" style={{ fontSize: "15px", lineHeight: "1.4" }}>
+                                      {q.questionText}
+                                    </h6>
+                                  </div>
+                                  <span
+                                    className="badge rounded-pill bg-light text-secondary border px-2.5 py-1"
+                                    style={{ fontSize: "11px", fontWeight: 600, flexShrink: 0 }}
+                                  >
                                     {q.marks || 1} Mark{(q.marks || 1) > 1 ? "s" : ""}
                                   </span>
                                 </div>
 
                                 {q.questionType === "mcq" && q.options?.length > 0 ? (
-                                  <div className="mt-2">
-                                    {q.options.map((opt: string, optIdx: number) => (
-                                      <div key={optIdx} className="form-check mb-1">
-                                        <input
-                                          className="form-check-input"
-                                          type="radio"
-                                          name={`q-${idx}`}
-                                          id={`q-${idx}-opt-${optIdx}`}
-                                          checked={curAns?.selectedOption === opt}
-                                          onChange={() => handleOptionSelect(idx, opt)}
-                                          required={idx === 0}
-                                        />
-                                        <label
-                                          className="form-check-label small"
-                                          htmlFor={`q-${idx}-opt-${optIdx}`}
-                                          style={{ cursor: "pointer" }}
+                                  <div className="d-flex flex-column gap-2 mt-2">
+                                    {q.options.map((opt: string, optIdx: number) => {
+                                      const isSelected = curAns?.selectedOption === opt;
+                                      const optionLetter = String.fromCharCode(65 + optIdx);
+
+                                      return (
+                                        <div
+                                          key={optIdx}
+                                          onClick={() => handleOptionSelect(idx, opt)}
+                                          className="d-flex align-items-center justify-content-between p-3 rounded-3"
+                                          style={{
+                                            cursor: "pointer",
+                                            border: isSelected ? "2px solid #6366f1" : "1.5px solid #e2e8f0",
+                                            backgroundColor: isSelected ? "rgba(99, 102, 241, 0.06)" : "#ffffff",
+                                            transition: "all 0.15s ease-in-out",
+                                            boxShadow: isSelected ? "0 2px 8px rgba(99, 102, 241, 0.12)" : "none",
+                                          }}
+                                          onMouseEnter={(e) => {
+                                            if (!isSelected) {
+                                              e.currentTarget.style.borderColor = "#94a3b8";
+                                              e.currentTarget.style.backgroundColor = "#f8fafc";
+                                            }
+                                          }}
+                                          onMouseLeave={(e) => {
+                                            if (!isSelected) {
+                                              e.currentTarget.style.borderColor = "#e2e8f0";
+                                              e.currentTarget.style.backgroundColor = "#ffffff";
+                                            }
+                                          }}
                                         >
-                                          {opt}
-                                        </label>
-                                      </div>
-                                    ))}
+                                          <div className="d-flex align-items-center gap-3">
+                                            {/* Choice Letter Circle */}
+                                            <span
+                                              className="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold"
+                                              style={{
+                                                width: "32px",
+                                                height: "32px",
+                                                fontSize: "13px",
+                                                backgroundColor: isSelected ? "#6366f1" : "#f1f5f9",
+                                                color: isSelected ? "#ffffff" : "#475569",
+                                                border: isSelected ? "none" : "1px solid #cbd5e1",
+                                                flexShrink: 0,
+                                              }}
+                                            >
+                                              {optionLetter}
+                                            </span>
+
+                                            {/* Option Label */}
+                                            <span
+                                              style={{
+                                                fontSize: "14px",
+                                                fontWeight: isSelected ? "600" : "400",
+                                                color: isSelected ? "#312e81" : "#1e293b",
+                                                wordBreak: "break-word",
+                                              }}
+                                            >
+                                              {opt}
+                                            </span>
+                                          </div>
+
+                                          {/* Custom Radio Circle Check */}
+                                          <div
+                                            className="d-flex align-items-center justify-content-center rounded-circle"
+                                            style={{
+                                              width: "22px",
+                                              height: "22px",
+                                              border: isSelected ? "2px solid #6366f1" : "2px solid #cbd5e1",
+                                              backgroundColor: isSelected ? "#6366f1" : "transparent",
+                                              flexShrink: 0,
+                                              marginLeft: "12px",
+                                            }}
+                                          >
+                                            {isSelected && (
+                                              <i className="fas fa-check text-white" style={{ fontSize: "10px" }}></i>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 ) : (
                                   <div className="mt-2">
                                     <textarea
-                                      className="form-control form-control-sm"
-                                      rows={3}
-                                      placeholder="Write your answer here..."
+                                      className="form-control"
+                                      rows={4}
+                                      placeholder="Type your explanation or response in detail here..."
                                       value={curAns?.textAnswer || ""}
                                       onChange={(e) => handleTextAnswerChange(idx, e.target.value)}
+                                      style={{
+                                        borderRadius: "10px",
+                                        borderColor: "#cbd5e1",
+                                        fontSize: "14px",
+                                        padding: "12px",
+                                      }}
                                     ></textarea>
                                   </div>
                                 )}
@@ -700,21 +872,29 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
 
                     {/* ============ HOMEWORK SUBMISSION FIELDS ============ */}
                     {selectedAssignment.type === "homework" && (
-                      <div className="space-y-3 mb-4">
+                      <div className="space-y-4 mb-4">
                         <div className="mb-3">
-                          <label className="form-label small fw-bold">Your Written Response / Solution:</label>
+                          <label className="form-label small fw-bold text-dark">
+                            <i className="fas fa-pencil-alt text-primary me-1"></i> Your Written Response / Solution:
+                          </label>
                           <textarea
                             className="form-control"
-                            rows={5}
-                            placeholder="Type your homework answers, explanations, or links here..."
+                            rows={6}
+                            placeholder="Type your homework answers, explanations, or project links here..."
                             value={homeworkText}
                             onChange={(e) => setHomeworkText(e.target.value)}
+                            style={{
+                              borderRadius: "10px",
+                              borderColor: "#cbd5e1",
+                              fontSize: "14px",
+                              padding: "12px",
+                            }}
                           ></textarea>
                         </div>
 
                         <div className="mb-3">
-                          <label className="form-label small fw-bold d-block">
-                            Upload Solution Documents (PDF, Word, Images, Zip):
+                          <label className="form-label small fw-bold text-dark d-block mb-1">
+                            <i className="fas fa-upload text-primary me-1"></i> Upload Solution Documents (PDF, Word, Images, Zip):
                           </label>
                           <input
                             type="file"
@@ -722,23 +902,31 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                             onChange={handleFileUpload}
                             disabled={uploadingFile}
                             accept=".pdf,.doc,.docx,.txt,.zip,.png,.jpg,.jpeg"
+                            style={{ borderRadius: "8px", padding: "8px" }}
                           />
                           {uploadingFile && (
-                            <small className="text-primary mt-1 d-block">Uploading file...</small>
+                            <div className="d-flex align-items-center gap-2 mt-2 text-primary small">
+                              <span className="spinner-border spinner-border-sm"></span>
+                              <span>Uploading file...</span>
+                            </div>
                           )}
 
                           {homeworkAttachments.length > 0 && (
-                            <div className="d-flex gap-2 flex-wrap mt-2">
+                            <div className="d-flex gap-2 flex-wrap mt-3">
                               {homeworkAttachments.map((f, i) => (
-                                <span key={i} className="badge bg-light text-dark border p-2">
-                                  <i className="fas fa-file me-1 text-primary"></i>
-                                  {f.name}
+                                <span
+                                  key={i}
+                                  className="badge bg-light text-dark border p-2 d-flex align-items-center gap-2"
+                                  style={{ borderRadius: "8px", fontSize: "12px" }}
+                                >
+                                  <i className="fas fa-file-alt text-primary"></i>
+                                  <span>{f.name}</span>
                                   <button
                                     type="button"
                                     onClick={() =>
                                       setHomeworkAttachments(homeworkAttachments.filter((_, idx) => idx !== i))
                                     }
-                                    className="btn-close btn-close-sm ms-2"
+                                    className="btn-close btn-close-sm"
                                     aria-label="Remove"
                                   ></button>
                                 </span>
@@ -749,10 +937,19 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                       </div>
                     )}
 
-                    <div className="modal-footer border-top px-0 pb-0">
+                    <div
+                      className="modal-footer border-top p-3 d-flex justify-content-between align-items-center"
+                      style={{
+                        backgroundColor: "#f8fafc",
+                        borderRadius: "0 0 14px 14px",
+                        margin: "-1.5rem -1.5rem -1.5rem -1.5rem",
+                        marginTop: "1.5rem",
+                      }}
+                    >
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        className="btn btn-outline-secondary btn-sm px-3"
+                        style={{ borderRadius: "8px", fontWeight: 500 }}
                         onClick={() => setIsModalOpen(false)}
                       >
                         Cancel
@@ -760,13 +957,28 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="btn btn-primary btn-sm px-4"
+                        className="btn btn-sm px-4 text-white d-flex align-items-center gap-2"
                         style={{
-                          backgroundColor: selectedAssignment.type === "test" ? "#8b5cf6" : "#0284c7",
-                          borderColor: selectedAssignment.type === "test" ? "#8b5cf6" : "#0284c7",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          background: selectedAssignment.type === "test"
+                            ? "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)"
+                            : "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                          border: "none",
+                          boxShadow: "0 2px 8px rgba(99, 102, 241, 0.25)",
                         }}
                       >
-                        {isSubmitting ? "Submitting..." : selectedAssignment.type === "test" ? "Submit Test" : "Submit Homework"}
+                        {isSubmitting ? (
+                          <>
+                            <span className="spinner-border spinner-border-sm"></span>
+                            <span>Submitting...</span>
+                          </>
+                        ) : (
+                          <>
+                            <i className="fas fa-paper-plane"></i>
+                            <span>{selectedAssignment.type === "test" ? "Submit Test" : "Submit Homework"}</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </form>
