@@ -49,7 +49,10 @@ import {
   AssignmentQuestion,
   AssignmentSubmissionItem,
   TeacherCourseAPI,
+  TeacherCourseJoinAPI,
+  BookingAPI,
 } from "@/lib/api";
+import { getLanguageValue } from "@/lib/languageHelper";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -104,16 +107,74 @@ export default function TeacherAssignmentsPage() {
   const loadCoursesAndAssignments = async () => {
     setLoading(true);
     try {
-      const [coursesRes, assignmentsRes] = await Promise.all([
-        TeacherCourseAPI.getMyCourses({ status: "approved" }).catch(() => ({ teacherCourses: [] })),
-        AssignmentsAPI.list().catch(() => ({ assignments: [] })),
-      ]);
+      let fetchedCourses: Array<{ _id: string; name: string; enrolledCount?: number; type?: string; sessions?: any[] }> = [];
 
-      const myApprovedCourses = (coursesRes.teacherCourses || []).map((tc: any) => ({
-        _id: tc.courseId?._id || tc.courseId,
-        name: typeof tc.courseId?.name === "string" ? tc.courseId.name : tc.courseId?.name?.en || "Course",
-      }));
-      setCourses(myApprovedCourses);
+      // 1. Try dedicated teacher courses and sessions endpoint
+      try {
+        const res = await AssignmentsAPI.getTeacherCourses();
+        if (res.courses && res.courses.length > 0) {
+          fetchedCourses = res.courses;
+        }
+      } catch (e) {
+        console.warn("AssignmentsAPI.getTeacherCourses fallback:", e);
+      }
+
+      // 2. Fallbacks if needed
+      if (fetchedCourses.length === 0) {
+        const [approvedRes, allCoursesRes, bookingsRes] = await Promise.all([
+          TeacherCourseJoinAPI.getMyCourses("approved").catch(() => ({ teacherCourses: [] })),
+          TeacherCourseJoinAPI.getMyCourses().catch(() => ({ teacherCourses: [] })),
+          BookingAPI.getTeacherBookings().catch(() => ({ bookings: [] })),
+        ]);
+
+        const courseMap = new Map<string, { _id: string; name: string; enrolledCount?: number; type?: string }>();
+
+        const addTc = (tc: any) => {
+          if (!tc?.courseId) return;
+          const cid = typeof tc.courseId === "object" ? tc.courseId._id : tc.courseId;
+          const rawName = typeof tc.courseId === "object" ? tc.courseId.name : null;
+          const cname = getLanguageValue(rawName) || (typeof rawName === "string" ? rawName : "Course");
+          if (cid && !courseMap.has(cid)) {
+            courseMap.set(cid, { _id: cid, name: cname, enrolledCount: 0, type: "course" });
+          }
+        };
+
+        (approvedRes.teacherCourses || []).forEach(addTc);
+        (allCoursesRes.teacherCourses || []).forEach(addTc);
+
+        (bookingsRes.bookings || []).forEach((b: any) => {
+          if (!b?.courseId) return;
+          const cid = typeof b.courseId === "object" ? b.courseId._id : b.courseId;
+          const rawName = typeof b.courseId === "object" ? b.courseId.name : null;
+          const cname = getLanguageValue(rawName) || (typeof rawName === "string" ? rawName : "Course Session");
+          if (cid && !courseMap.has(cid)) {
+            courseMap.set(cid, { _id: cid, name: cname, enrolledCount: 1, type: "session" });
+          }
+        });
+
+        fetchedCourses = Array.from(courseMap.values());
+      }
+
+      // 3. Fallback to available courses if still empty so user is never blocked
+      if (fetchedCourses.length === 0) {
+        try {
+          const availRes = await TeacherCourseJoinAPI.getAvailableCourses();
+          if (availRes.courses && availRes.courses.length > 0) {
+            fetchedCourses = availRes.courses.map((c: any) => ({
+              _id: c._id,
+              name: getLanguageValue(c.name) || (typeof c.name === "string" ? c.name : "Course"),
+              enrolledCount: 0,
+              type: "course",
+            }));
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      setCourses(fetchedCourses);
+
+      const assignmentsRes = await AssignmentsAPI.list().catch(() => ({ assignments: [] }));
       setAssignments(assignmentsRes.assignments || []);
     } catch (err: any) {
       toast({ title: "Failed to load assignments", description: err?.message, variant: "destructive" });
@@ -127,7 +188,8 @@ export default function TeacherAssignmentsPage() {
     setFormTitle("");
     setFormDescription("");
     setFormType("homework");
-    setFormCourseId(courses[0]?._id || "");
+    const defaultCourseId = courses[0]?._id || "";
+    setFormCourseId(defaultCourseId);
     setFormAssignedTo("all");
     setFormAssignedStudentIds([]);
     setFormDueDate("");
@@ -138,8 +200,8 @@ export default function TeacherAssignmentsPage() {
     setFormAttachments([]);
     setDialogOpen(true);
 
-    if (courses[0]?._id) {
-      loadEnrolledStudentsForCourse(courses[0]._id);
+    if (defaultCourseId) {
+      loadEnrolledStudentsForCourse(defaultCourseId);
     }
   };
 
@@ -625,19 +687,42 @@ export default function TeacherAssignmentsPage() {
             <form onSubmit={handleSaveAssignment} className="space-y-4 pt-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Course *</Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">Course or Session *</Label>
+                    {courses.length > 0 && (
+                      <span className="text-[11px] text-muted-foreground">
+                        {courses.length} available
+                      </span>
+                    )}
+                  </div>
                   <Select value={formCourseId} onValueChange={handleCourseChange} required>
                     <SelectTrigger className="h-9 text-xs">
-                      <SelectValue placeholder="Select course" />
+                      <SelectValue placeholder={courses.length === 0 ? "No courses available" : "Select course or session"} />
                     </SelectTrigger>
                     <SelectContent>
-                      {courses.map((c) => (
-                        <SelectItem key={c._id} value={c._id} className="text-xs">
-                          {c.name}
-                        </SelectItem>
-                      ))}
+                      {courses.length === 0 ? (
+                        <div className="p-3 text-center text-xs text-muted-foreground">
+                          No courses or sessions found. Please join a course first.
+                        </div>
+                      ) : (
+                        courses.map((c) => (
+                          <SelectItem key={c._id} value={c._id} className="text-xs">
+                            <span className="font-medium">{c.name}</span>
+                            {c.enrolledCount !== undefined && c.enrolledCount > 0 ? (
+                              <span className="text-[10px] text-primary ml-1.5 font-normal">
+                                ({c.enrolledCount} enrolled)
+                              </span>
+                            ) : null}
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
+                  {courses.length === 0 && (
+                    <p className="text-[11px] text-amber-500">
+                      No courses found. Go to "Join Course" in the sidebar to join courses or schedule sessions.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

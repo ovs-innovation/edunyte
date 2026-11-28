@@ -26,6 +26,120 @@ const getEnrolledStudentIds = async (teacherId, courseId) => {
 // -------------------------------------------------------------
 
 /**
+ * Teacher: Get teacher courses and sessions for assignment creation
+ */
+export const getTeacherCoursesAndSessions = async (req, res, next) => {
+  try {
+    const teacherId = req.user.id;
+    const isTeacherOrAdmin = req.user.role === "admin" || req.user.role === "super_admin";
+
+    // 1. Fetch TeacherCourse records
+    const teacherCourses = await TeacherCourse.find({ teacherId })
+      .populate("courseId", "name description category image status slug")
+      .populate("languageIds", "name code nativeName")
+      .lean();
+
+    // 2. Fetch Teacher Bookings (live sessions)
+    const bookings = await Booking.find({ teacherId })
+      .populate("courseId", "name description category image status slug")
+      .populate("studentId", "name email profilePicture")
+      .sort({ sessionDate: -1, "lesson.scheduledAt": -1 })
+      .lean();
+
+    // 3. Map unique courses
+    const courseMap = new Map();
+
+    // Add courses from TeacherCourse
+    for (const tc of teacherCourses) {
+      if (tc.courseId && typeof tc.courseId === "object") {
+        const cId = tc.courseId._id.toString();
+        const courseName = getLanguageValue(tc.courseId.name) || "Untitled Course";
+        if (!courseMap.has(cId)) {
+          courseMap.set(cId, {
+            _id: cId,
+            name: courseName,
+            status: tc.status || "approved",
+            type: "course",
+            image: tc.courseId.image,
+            enrolledCount: 0,
+            sessions: [],
+          });
+        }
+      }
+    }
+
+    // Add / enrich courses from Bookings (sessions)
+    for (const b of bookings) {
+      if (b.courseId && typeof b.courseId === "object") {
+        const cId = b.courseId._id.toString();
+        const courseName = getLanguageValue(b.courseId.name) || "Course Session";
+        if (!courseMap.has(cId)) {
+          courseMap.set(cId, {
+            _id: cId,
+            name: courseName,
+            status: "active",
+            type: "session",
+            image: b.courseId.image,
+            enrolledCount: 0,
+            sessions: [],
+          });
+        }
+        const existing = courseMap.get(cId);
+        const studentName = b.studentId ? (b.studentId.name || b.studentId.email) : "Student";
+        const sessionDate = b.lesson?.scheduledAt || b.sessionDate;
+        existing.sessions.push({
+          bookingId: b._id.toString(),
+          studentName,
+          sessionDate,
+          status: b.status,
+        });
+      }
+    }
+
+    // 4. If admin, super_admin, or if teacher has no courses assigned yet,
+    // also include active courses as fallback so they are never blocked
+    if (isTeacherOrAdmin || courseMap.size === 0) {
+      const allActiveCourses = await Course.find({ status: "active" })
+        .select("name image category status slug")
+        .sort({ createdAt: -1 })
+        .lean();
+      for (const c of allActiveCourses) {
+        const cId = c._id.toString();
+        if (!courseMap.has(cId)) {
+          courseMap.set(cId, {
+            _id: cId,
+            name: getLanguageValue(c.name) || "Course",
+            status: c.status,
+            type: "course",
+            image: c.image,
+            enrolledCount: 0,
+            sessions: [],
+          });
+        }
+      }
+    }
+
+    // Calculate enrolled student count for each course
+    const courseList = Array.from(courseMap.values());
+    for (const item of courseList) {
+      let studentIds = await getEnrolledStudentIds(teacherId, item._id);
+      if (studentIds.length === 0) {
+        studentIds = await Booking.find({ courseId: item._id }).distinct("studentId");
+      }
+      item.enrolledCount = studentIds.length;
+    }
+
+    res.json({
+      success: true,
+      courses: courseList,
+      count: courseList.length,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
  * Teacher: Create new assignment or test
  */
 export const createAssignment = async (req, res, next) => {
@@ -55,14 +169,14 @@ export const createAssignment = async (req, res, next) => {
     const teacherCourse = await TeacherCourse.findOne({
       teacherId,
       courseId,
-      status: "approved",
     });
 
     const isTeacherOrAdmin = req.user.role === "admin" || req.user.role === "super_admin";
     if (!teacherCourse && !isTeacherOrAdmin) {
-      // Check if teacher has any booking for this course
+      // Check if teacher has any booking for this course or if course is active
       const hasBooking = await Booking.exists({ teacherId, courseId });
-      if (!hasBooking) {
+      const courseExists = await Course.exists({ _id: courseId, status: "active" });
+      if (!hasBooking && !courseExists) {
         return res.status(403).json({ message: "You are not assigned to teach this course." });
       }
     }
@@ -72,8 +186,11 @@ export const createAssignment = async (req, res, next) => {
     if (assignedTo === "specific" && Array.isArray(assignedStudentIds) && assignedStudentIds.length > 0) {
       finalStudentIds = assignedStudentIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
     } else {
-      // Find all students enrolled in this teacher's course
+      // Find all students enrolled in this teacher's course, or students who booked this course
       finalStudentIds = await getEnrolledStudentIds(teacherId, courseId);
+      if (finalStudentIds.length === 0) {
+        finalStudentIds = await Booking.find({ courseId }).distinct("studentId");
+      }
     }
 
     // Calculate total marks from questions if questions are provided
@@ -205,7 +322,10 @@ export const getEnrolledStudentsForCourse = async (req, res, next) => {
       return res.status(400).json({ message: "Invalid course ID" });
     }
 
-    const studentIds = await getEnrolledStudentIds(teacherId, courseId);
+    let studentIds = await getEnrolledStudentIds(teacherId, courseId);
+    if (studentIds.length === 0) {
+      studentIds = await Booking.find({ courseId }).distinct("studentId");
+    }
     const students = await User.find(
       { _id: { $in: studentIds } },
       "name email profilePicture phone"

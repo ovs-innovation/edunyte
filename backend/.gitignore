@@ -48,6 +48,7 @@ build/
 dist/
 .cache/
 .next/
+uploads/
 
 # Project files
 .DS_Store

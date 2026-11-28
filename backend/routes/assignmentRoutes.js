@@ -4,6 +4,7 @@ import assignmentUpload from "../utils/assignmentUploadConfig.js";
 import {
   createAssignment,
   getTeacherAssignments,
+  getTeacherCoursesAndSessions,
   getEnrolledStudentsForCourse,
   getAssignmentById,
   updateAssignment,
@@ -28,6 +29,7 @@ router.post("/upload", assignmentUpload.single("file"), uploadAssignmentFile);
 // Teacher assignment routes
 router.post("/teacher", createAssignment);
 router.get("/teacher", getTeacherAssignments);
+router.get("/teacher/my-courses", getTeacherCoursesAndSessions);
 router.get("/teacher/course/:courseId/students", getEnrolledStudentsForCourse);
 router.get("/teacher/:id/submissions", getAssignmentSubmissions);
 router.post("/teacher/submissions/:submissionId/grade", gradeSubmission);

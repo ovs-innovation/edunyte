@@ -537,8 +537,14 @@ export const TeacherCourseJoinAPI = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  getMyCourses: (status?: "pending" | "approved" | "rejected") => {
-    const query = status ? `?status=${status}` : "";
+  getMyCourses: (status?: "pending" | "approved" | "rejected" | { status?: string }) => {
+    let statusVal: string | undefined;
+    if (typeof status === "object" && status !== null) {
+      statusVal = status.status;
+    } else if (typeof status === "string") {
+      statusVal = status;
+    }
+    const query = statusVal ? `?status=${statusVal}` : "";
     return apiFetch<{ teacherCourses: ApiTeacherCourse[]; count: number }>(`/teacher/my-courses${query}`);
   },
   updateCourse: (id: string, payload: {
@@ -1071,6 +1077,19 @@ export const AssignmentsAPI = {
     const qs = q.toString() ? `?${q.toString()}` : "";
     return apiFetch<{ success: boolean; assignments: AssignmentItem[]; count: number }>(`/assignments/teacher${qs}`);
   },
+  getTeacherCourses: () =>
+    apiFetch<{
+      success: boolean;
+      courses: Array<{
+        _id: string;
+        name: string;
+        status?: string;
+        type?: string;
+        enrolledCount: number;
+        sessions?: any[];
+      }>;
+      count: number;
+    }>("/assignments/teacher/my-courses"),
   get: (id: string) => apiFetch<{ success: boolean; assignment: AssignmentItem }>(`/assignments/teacher/${id}`),
   create: (data: any) =>
     apiFetch<{ success: boolean; message: string; assignment: AssignmentItem }>(`/assignments/teacher`, {
