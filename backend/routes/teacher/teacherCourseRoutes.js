@@ -1,11 +1,12 @@
 import express from "express";
-import { joinCourse, getMyCourses, exitCourse, updateCourseRequest } from "../../controllers/teacherCourseController.js";
+import { joinCourse, getMyCourses, exitCourse, updateCourseRequest, uploadTeacherIntroVideo } from "../../controllers/teacherCourseController.js";
 import { createCourse } from "../../controllers/courseController.js";
 import { verifyToken } from "../../middlewares/authMiddleware.js";
 import { requirePermission } from "../../middlewares/permissionMiddleware.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import { createCourseSchema } from "../../validations/courseValidation.js";
 import { createTeacherCourseSchema, updateTeacherCourseSchema } from "../../validations/teacherCourseValidation.js";
+import videoUpload from "../../utils/videoUploadConfig.js";
 import Course from "../../models/courseModel.js";
 import Language from "../../models/languageModel.js";
 
@@ -74,6 +75,22 @@ router.patch(
 
 // Exit/Leave a course
 router.delete("/my-courses/:id", requirePermission("teacher_courses.delete"), exitCourse);
+
+// Upload intro video for an existing course
+router.post(
+  "/my-courses/:id/upload-intro-video",
+  requirePermission("teacher_courses.update"),
+  videoUpload.single("video"),
+  uploadTeacherIntroVideo
+);
+
+// Upload intro video standalone
+router.post(
+  "/upload-intro-video",
+  requirePermission("teacher_courses.create"),
+  videoUpload.single("video"),
+  uploadTeacherIntroVideo
+);
 
 export default router;
 

@@ -5,17 +5,31 @@ import BtnArrow from "../../../svg/BtnArrow";
 import VideoPopup from "../../../modals/VideoPopup";
 import { usePriceFormatter } from "../../../hooks/usePriceFormatter";
 
-const Sidebar = () => {
+interface SidebarProps {
+   introVideoUrl?: string;
+   courseImage?: string;
+}
+
+const Sidebar = ({ introVideoUrl, courseImage }: SidebarProps) => {
    const { formatPriceDirect } = usePriceFormatter();
 
    const [isVideoOpen, setIsVideoOpen] = useState(false);
+
+   const getYouTubeVideoId = (url?: string) => {
+      if (!url) return null;
+      const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+      return match ? match[1] : null;
+   };
+
+   const ytId = getYouTubeVideoId(introVideoUrl) || "Ml4XCF-JS0k";
+   const isDirectVideo = introVideoUrl && !getYouTubeVideoId(introVideoUrl);
 
    return (
       <>
          <div className="col-xl-3 col-lg-4">
             <div className="courses__details-sidebar">
-               <div className="courses__details-video">
-                  <img src="/assets/img/courses/course_thumb02.jpg" alt="img" />
+               <div className="courses__details-video position-relative">
+                  <img src={courseImage || "/assets/img/courses/course_thumb02.jpg"} alt="img" />
                   <a onClick={() => setIsVideoOpen(true)} style={{ cursor: "pointer" }} className="popup-video"><i className="fas fa-play"></i></a>
                </div>
                <div className="courses__cost-wrap">
@@ -80,11 +94,42 @@ const Sidebar = () => {
                </div>
             </div>
          </div>
-         <VideoPopup
-            isVideoOpen={isVideoOpen}
-            setIsVideoOpen={setIsVideoOpen}
-            videoId={"Ml4XCF-JS0k"}
-         />
+         {isDirectVideo ? (
+            isVideoOpen && (
+               <div
+                  className="modal fade show"
+                  style={{ display: "block", backgroundColor: "rgba(0,0,0,0.85)", zIndex: 99999 }}
+                  onClick={() => setIsVideoOpen(false)}
+               >
+                  <div className="modal-dialog modal-dialog-centered modal-lg" onClick={(e) => e.stopPropagation()}>
+                     <div className="modal-content overflow-hidden border-0 bg-black rounded-4">
+                        <div className="modal-header border-0 pb-0 justify-content-end p-3">
+                           <button
+                              type="button"
+                              className="btn-close btn-close-white"
+                              onClick={() => setIsVideoOpen(false)}
+                           ></button>
+                        </div>
+                        <div className="modal-body p-0">
+                           <video
+                              src={introVideoUrl}
+                              controls
+                              autoPlay
+                              playsInline
+                              style={{ width: "100%", maxHeight: "75vh", display: "block" }}
+                           />
+                        </div>
+                     </div>
+                  </div>
+               </div>
+            )
+         ) : (
+            <VideoPopup
+               isVideoOpen={isVideoOpen}
+               setIsVideoOpen={setIsVideoOpen}
+               videoId={ytId}
+            />
+         )}
       </>
    )
 }

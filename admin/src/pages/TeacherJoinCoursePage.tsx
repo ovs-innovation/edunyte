@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Button } from '@/components/ui/button';
-import { Plus, BookOpen, Languages as LanguagesIcon } from 'lucide-react';
+import { Plus, BookOpen, Languages as LanguagesIcon, Upload, Loader2, Trash2, Film } from 'lucide-react';
 import { TeacherCourseJoinAPI, CoursesAPI, LanguagesAPI, ApiCourse, ApiLanguage } from '@/lib/api';
+import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { getLanguageValue } from '@/lib/languageHelper';
 import {
@@ -77,6 +78,56 @@ const TeacherJoinCoursePage = () => {
   const [selectedCourse, setSelectedCourse] = useState<ApiCourse | null>(null);
   const [proficiencyDialogOpen, setProficiencyDialogOpen] = useState(false);
   const [selectedLanguageForProficiency, setSelectedLanguageForProficiency] = useState<string | null>(null);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('video/')) {
+      toast({
+        title: 'Invalid File',
+        description: 'Please select a valid video file (.mp4, .webm, .mov, etc.)',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (file.size > 300 * 1024 * 1024) {
+      toast({
+        title: 'File Too Large',
+        description: 'Video file size must be less than 300MB.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      setVideoUploading(true);
+      setVideoProgress(5);
+      const res = await TeacherCourseJoinAPI.uploadIntroVideo(
+        file,
+        undefined,
+        (percent) => setVideoProgress(percent)
+      );
+      setFormData((prev) => ({ ...prev, introductionVideo: res.videoUrl }));
+      toast({
+        title: 'Video Uploaded',
+        description: 'Course introduction video has been uploaded successfully.',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Upload Failed',
+        description: err?.message || 'Failed to upload video.',
+        variant: 'destructive',
+      });
+    } finally {
+      setVideoUploading(false);
+      setVideoProgress(0);
+      e.target.value = '';
+    }
+  };
   const [formData, setFormData] = useState({
     courseId: '',
     languages: [] as LanguageWithProficiency[],
@@ -477,15 +528,100 @@ const TeacherJoinCoursePage = () => {
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="introductionVideo">Introduction Video Link</Label>
-              <Input
-                id="introductionVideo"
-                type="url"
-                value={formData.introductionVideo}
-                onChange={(e) => setFormData({ ...formData, introductionVideo: e.target.value })}
-                placeholder="https://youtube.com/watch?v=... or https://vimeo.com/..."
-              />
+            {/* Introduction Video */}
+            <div className="space-y-3 p-4 rounded-xl border bg-muted/20">
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold flex items-center gap-1.5">
+                  <Film className="h-4 w-4 text-primary" />
+                  Course Introduction Video
+                </Label>
+                {formData.introductionVideo && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFormData({ ...formData, introductionVideo: '' })}
+                    className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="h-3 w-3 mr-1" />
+                    Remove
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Upload a short video or paste a link introducing yourself and the course so students can preview before enrolling.
+              </p>
+
+              {/* Video Player Preview */}
+              {formData.introductionVideo && (
+                <div className="relative rounded-lg overflow-hidden border bg-black aspect-video max-h-48 flex items-center justify-center">
+                  {formData.introductionVideo.includes('youtube.com') || formData.introductionVideo.includes('youtu.be') ? (
+                    <iframe
+                      src={
+                        formData.introductionVideo.includes('watch?v=')
+                          ? formData.introductionVideo.replace('watch?v=', 'embed/')
+                          : formData.introductionVideo
+                      }
+                      title="Intro Video Preview"
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      src={formData.introductionVideo}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain"
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Upload Dropzone / Button */}
+              <div className="space-y-2">
+                <label className="block">
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/ogg,video/quicktime"
+                    className="hidden"
+                    onChange={handleVideoUpload}
+                    disabled={videoUploading}
+                  />
+                  <div className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 cursor-pointer transition-colors text-sm font-medium text-primary">
+                    {videoUploading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Uploading Video ({videoProgress}%)...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4" />
+                        <span>{formData.introductionVideo ? 'Replace Video File' : 'Upload Video File (MP4, WebM, MOV)'}</span>
+                      </>
+                    )}
+                  </div>
+                </label>
+
+                {videoUploading && (
+                  <div className="space-y-1">
+                    <Progress value={videoProgress} className="h-2" />
+                    <p className="text-[11px] text-muted-foreground text-right">{videoProgress}% uploaded</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Or paste link */}
+              <div className="space-y-1.5 pt-1">
+                <Label className="text-xs text-muted-foreground">Or paste YouTube, Vimeo, or Video URL</Label>
+                <Input
+                  type="url"
+                  value={formData.introductionVideo}
+                  onChange={(e) => setFormData({ ...formData, introductionVideo: e.target.value })}
+                  placeholder="https://youtube.com/watch?v=... or https://res.cloudinary.com/..."
+                  className="text-xs h-9"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">

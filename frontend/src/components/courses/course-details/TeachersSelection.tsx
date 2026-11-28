@@ -39,6 +39,7 @@ const TeachersSelection = () => {
   const [expandedBios, setExpandedBios] = useState<Set<string>>(new Set());
   const [videoModalOpen, setVideoModalOpen] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string>('');
+  const [videoTeacher, setVideoTeacher] = useState<TeacherCourse | null>(null);
   const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [courses, setCourses] = useState<Course[]>([]);
@@ -1341,6 +1342,28 @@ const TeachersSelection = () => {
                             >
                               {t('common.book_trial_lesson')}
                             </button>
+                            {teacher.introductionVideo && (
+                              <button
+                                className="btn-neon-outline w-100 d-flex align-items-center justify-content-center gap-1.5"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setVideoUrl(teacher.introductionVideo!);
+                                  setVideoTeacher(teacher);
+                                  setVideoModalOpen(true);
+                                }}
+                                style={{
+                                  fontSize: '12.5px',
+                                  padding: '10px 16px',
+                                  borderRadius: '12px',
+                                  background: 'rgba(87, 81, 225, 0.06)',
+                                  color: 'var(--neon-purple)',
+                                  borderColor: 'rgba(87, 81, 225, 0.3)',
+                                }}
+                              >
+                                <i className="fas fa-play" style={{ fontSize: '11px' }}></i>
+                                <span>{t('common.watch_intro_video', 'Watch Intro Video')}</span>
+                              </button>
+                            )}
                             <button
                               className="btn-neon-outline w-100"
                               onClick={(e) => {
@@ -1493,6 +1516,7 @@ const TeachersSelection = () => {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setVideoUrl(teacher.introductionVideo);
+                                    setVideoTeacher(teacher);
                                     setVideoModalOpen(true);
                                   }}
                                   style={{
@@ -1618,6 +1642,7 @@ const TeachersSelection = () => {
                             onClick={() => {
                               if (activeTeacher.introductionVideo) {
                                 setVideoUrl(activeTeacher.introductionVideo);
+                                setVideoTeacher(activeTeacher);
                                 setVideoModalOpen(true);
                               }
                             }}
@@ -1635,7 +1660,19 @@ const TeachersSelection = () => {
                                   (e.target as HTMLImageElement).style.display = 'none';
                                 }}
                               />
-                            ) : null}
+                            ) : (
+                              <video
+                                src={activeTeacher.introductionVideo}
+                                preload="metadata"
+                                muted
+                                playsInline
+                                style={{
+                                  width: '100%',
+                                  height: '100%',
+                                  objectFit: 'cover',
+                                }}
+                              />
+                            )}
                             <div
                               className="position-absolute top-50 start-50 translate-middle"
                               style={{
@@ -1721,33 +1758,38 @@ const TeachersSelection = () => {
       {videoModalOpen && (
         <div
           className="modal fade show"
-          style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 9999 }}
+          style={{ display: 'block', backgroundColor: 'rgba(5, 10, 24, 0.88)', backdropFilter: 'blur(10px)', zIndex: 99999 }}
           onClick={() => setVideoModalOpen(false)}
         >
           <div
             className="modal-dialog modal-dialog-centered modal-lg"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '900px' }}
+            style={{ maxWidth: '850px' }}
           >
-            <div className="modal-content" style={{ borderRadius: '16px', border: 'none', backgroundColor: 'transparent' }}>
-              <div className="modal-header border-0 pb-0" style={{ padding: '0', justifyContent: 'flex-end' }}>
+            <div className="modal-content overflow-hidden" style={{ borderRadius: '20px', border: '1px solid rgba(255,255,255,0.15)', backgroundColor: '#0f172a', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)' }}>
+              <div className="modal-header border-bottom border-secondary border-opacity-25 px-4 py-3 d-flex align-items-center justify-content-between" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
+                <div className="d-flex align-items-center gap-3">
+                  <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'var(--grad-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                    <i className="fas fa-play" style={{ fontSize: '13px', marginLeft: '2px' }}></i>
+                  </div>
+                  <div>
+                    <h6 className="mb-0 text-white fw-bold">
+                      {videoTeacher && typeof videoTeacher.teacherId === 'object' ? `${videoTeacher.teacherId.name}'s Introduction` : t('common.course_intro_video', 'Course Introduction Video')}
+                    </h6>
+                    <span className="text-white-50" style={{ fontSize: '12px' }}>
+                      Watch this intro video before booking a lesson or enrolling in the course
+                    </span>
+                  </div>
+                </div>
                 <button
                   type="button"
                   className="btn-close btn-close-white"
                   onClick={() => setVideoModalOpen(false)}
                   aria-label="Close"
-                  style={{
-                    fontSize: '24px',
-                    opacity: 1,
-                    filter: 'brightness(0) invert(1)',
-                    width: '40px',
-                    height: '40px',
-                    backgroundColor: 'rgba(0,0,0,0.5)',
-                    borderRadius: '50%',
-                  }}
                 ></button>
               </div>
-              <div className="modal-body p-0" style={{ borderRadius: '12px', overflow: 'hidden' }}>
+
+              <div className="modal-body p-0" style={{ backgroundColor: '#000' }}>
                 {getYouTubeVideoId(videoUrl) ? (
                   <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden' }}>
                     <iframe
@@ -1764,22 +1806,74 @@ const TeachersSelection = () => {
                       allowFullScreen
                     ></iframe>
                   </div>
+                ) : videoUrl.includes('vimeo.com') ? (
+                  <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden' }}>
+                    <iframe
+                      src={videoUrl.replace('vimeo.com/', 'player.vimeo.com/video/')}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: '100%',
+                        border: 'none',
+                      }}
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      allowFullScreen
+                    ></iframe>
+                  </div>
                 ) : (
-                  <div
-                    style={{
-                      width: '100%',
-                      aspectRatio: '16/9',
-                      backgroundColor: '#000',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#fff',
-                    }}
-                  >
-                    <p>{t('common.video_url_not_supported')}</p>
+                  <div style={{ width: '100%', maxHeight: '65vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' }}>
+                    <video
+                      src={videoUrl}
+                      controls
+                      autoPlay
+                      playsInline
+                      style={{
+                        width: '100%',
+                        maxHeight: '65vh',
+                        outline: 'none',
+                        objectFit: 'contain',
+                        display: 'block',
+                      }}
+                    >
+                      Your browser does not support HTML5 video.
+                    </video>
                   </div>
                 )}
               </div>
+
+              {/* Modal CTA footer for immediate booking / enrollment */}
+              {videoTeacher && (
+                <div className="modal-footer border-top border-secondary border-opacity-25 px-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="text-white-50 small">Interested in taking lessons?</span>
+                    <strong className="text-white small">
+                      {typeof videoTeacher.teacherId === 'object' ? videoTeacher.teacherId.name : 'This Instructor'}
+                    </strong>
+                  </div>
+                  <div className="d-flex align-items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-outline-light btn-sm rounded-pill px-3"
+                      onClick={() => setVideoModalOpen(false)}
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2"
+                      onClick={() => {
+                        setVideoModalOpen(false);
+                        handleBookTrial(videoTeacher);
+                      }}
+                    >
+                      <i className="fas fa-calendar-check"></i>
+                      <span>{t('common.book_trial_lesson', 'Book Trial / Enroll')}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

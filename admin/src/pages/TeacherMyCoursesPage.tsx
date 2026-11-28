@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Button } from '@/components/ui/button';
-import { BookOpen, CheckCircle2, XCircle, Clock, Plus, Video, ExternalLink, LogOut, Edit } from 'lucide-react';
+import { BookOpen, CheckCircle2, XCircle, Clock, Plus, Video, ExternalLink, LogOut, Edit, Play, Upload, Loader2, Trash2, Film } from 'lucide-react';
 import { TeacherCourseJoinAPI, ApiTeacherCourse, CategoriesAPI, ApiCategory } from '@/lib/api';
+import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { getLanguageValue } from '@/lib/languageHelper';
 import {
@@ -115,8 +116,60 @@ const TeacherMyCoursesPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [proficiencyDialogOpen, setProficiencyDialogOpen] = useState(false);
   const [selectedLanguageForProficiency, setSelectedLanguageForProficiency] = useState<string | null>(null);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [previewVideoUrl, setPreviewVideoUrl] = useState<string | null>(null);
+  const [videoPreviewOpen, setVideoPreviewOpen] = useState(false);
   const { toast } = useToast();
   const { confirm, ConfirmDialog } = useConfirmDialog();
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('video/')) {
+      toast({
+        title: 'Invalid File',
+        description: 'Please select a valid video file (.mp4, .webm, .mov, etc.)',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (file.size > 300 * 1024 * 1024) {
+      toast({
+        title: 'File Too Large',
+        description: 'Video file size must be less than 300MB.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      setVideoUploading(true);
+      setVideoProgress(5);
+      const res = await TeacherCourseJoinAPI.uploadIntroVideo(
+        file,
+        editingId || undefined,
+        (percent) => setVideoProgress(percent)
+      );
+      setFormData((prev) => ({ ...prev, introductionVideo: res.videoUrl }));
+      toast({
+        title: 'Video Uploaded',
+        description: 'Course introduction video has been uploaded successfully.',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Upload Failed',
+        description: err?.message || 'Failed to upload video.',
+        variant: 'destructive',
+      });
+    } finally {
+      setVideoUploading(false);
+      setVideoProgress(0);
+      e.target.value = '';
+    }
+  };
 
   const loadCategories = async () => {
     try {
@@ -463,17 +516,27 @@ const TeacherMyCoursesPage = () => {
                             {request.bio && (
                               <p className="text-sm text-muted-foreground line-clamp-1 mt-1">{getLanguageValue(request.bio)}</p>
                             )}
-                            {request.introductionVideo && (
-                              <a
-                                href={request.introductionVideo}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                            {request.introductionVideo ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPreviewVideoUrl(request.introductionVideo!);
+                                  setVideoPreviewOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors mt-1.5 w-fit"
                               >
-                                <Video className="h-3 w-3" />
-                                Watch Introduction Video
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
+                                <Play className="h-3 w-3 fill-current" />
+                                Watch Intro Video
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleEditCourse(request)}
+                                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors mt-1.5 w-fit"
+                              >
+                                <Plus className="h-3 w-3" />
+                                Add Intro Video
+                              </button>
                             )}
                           </div>
                         </div>
@@ -837,14 +900,99 @@ const TeacherMyCoursesPage = () => {
             </div>
 
             {/* Introduction Video */}
-            <div className="space-y-2">
-              <Label>Introduction Video URL</Label>
-              <Input
-                type="url"
-                value={formData.introductionVideo}
-                onChange={(e) => setFormData({ ...formData, introductionVideo: e.target.value })}
-                placeholder="https://youtube.com/watch?v=..."
-              />
+            <div className="space-y-3 p-4 rounded-xl border bg-muted/20">
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold flex items-center gap-1.5">
+                  <Film className="h-4 w-4 text-primary" />
+                  Course Introduction Video
+                </Label>
+                {formData.introductionVideo && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFormData({ ...formData, introductionVideo: '' })}
+                    className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="h-3 w-3 mr-1" />
+                    Remove
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Upload a short video or paste a link introducing yourself and the course so students can preview before enrolling.
+              </p>
+
+              {/* Video Player Preview */}
+              {formData.introductionVideo && (
+                <div className="relative rounded-lg overflow-hidden border bg-black aspect-video max-h-48 flex items-center justify-center">
+                  {formData.introductionVideo.includes('youtube.com') || formData.introductionVideo.includes('youtu.be') ? (
+                    <iframe
+                      src={
+                        formData.introductionVideo.includes('watch?v=')
+                          ? formData.introductionVideo.replace('watch?v=', 'embed/')
+                          : formData.introductionVideo
+                      }
+                      title="Intro Video Preview"
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      src={formData.introductionVideo}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain"
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Upload Dropzone / Button */}
+              <div className="space-y-2">
+                <label className="block">
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/ogg,video/quicktime"
+                    className="hidden"
+                    onChange={handleVideoUpload}
+                    disabled={videoUploading}
+                  />
+                  <div className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 cursor-pointer transition-colors text-sm font-medium text-primary">
+                    {videoUploading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Uploading Video ({videoProgress}%)...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4" />
+                        <span>{formData.introductionVideo ? 'Replace Video File' : 'Upload Video File (MP4, WebM, MOV)'}</span>
+                      </>
+                    )}
+                  </div>
+                </label>
+
+                {videoUploading && (
+                  <div className="space-y-1">
+                    <Progress value={videoProgress} className="h-2" />
+                    <p className="text-[11px] text-muted-foreground text-right">{videoProgress}% uploaded</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Or paste link */}
+              <div className="space-y-1.5 pt-1">
+                <Label className="text-xs text-muted-foreground">Or paste YouTube, Vimeo, or Video URL</Label>
+                <Input
+                  type="url"
+                  value={formData.introductionVideo}
+                  onChange={(e) => setFormData({ ...formData, introductionVideo: e.target.value })}
+                  placeholder="https://youtube.com/watch?v=... or https://res.cloudinary.com/..."
+                  className="text-xs h-9"
+                />
+              </div>
             </div>
 
             {/* Experience */}
@@ -927,6 +1075,43 @@ const TeacherMyCoursesPage = () => {
                 {level.label}
               </button>
             ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Intro Video Preview Dialog */}
+      <Dialog open={videoPreviewOpen} onOpenChange={setVideoPreviewOpen}>
+        <DialogContent className="max-w-3xl p-0 overflow-hidden bg-black/95 border-border/40">
+          <DialogHeader className="p-4 bg-background border-b flex flex-row items-center justify-between">
+            <DialogTitle className="text-base flex items-center gap-2">
+              <Film className="h-4 w-4 text-primary" />
+              Course Introduction Video
+            </DialogTitle>
+          </DialogHeader>
+          <div className="relative aspect-video w-full bg-black flex items-center justify-center">
+            {previewVideoUrl && (
+              previewVideoUrl.includes('youtube.com') || previewVideoUrl.includes('youtu.be') ? (
+                <iframe
+                  src={
+                    previewVideoUrl.includes('watch?v=')
+                      ? previewVideoUrl.replace('watch?v=', 'embed/')
+                      : previewVideoUrl
+                  }
+                  title="Intro Video"
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              ) : (
+                <video
+                  src={previewVideoUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              )
+            )}
           </div>
         </DialogContent>
       </Dialog>

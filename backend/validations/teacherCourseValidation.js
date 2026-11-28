@@ -27,10 +27,7 @@ export const createTeacherCourseSchema = z.object({
   price: z.number().min(0, "Price must be non-negative").optional(),
   currency: z.string().optional(),
   timezone: z.string().optional().default("UTC"),
-  introductionVideo: z.union([
-    z.string().url("Invalid video URL"),
-    z.literal("")
-  ]).optional(),
+  introductionVideo: z.string().optional(),
   courseName: z.string().optional(),
   name: z.string().optional(),
   category: z.string().optional(),
@@ -68,10 +65,7 @@ export const updateTeacherCourseSchema = z.object({
   price: z.number().min(0, "Price must be non-negative").optional(),
   currency: z.string().optional(),
   timezone: z.string().optional(),
-  introductionVideo: z.union([
-    z.string().url("Invalid video URL"),
-    z.literal("")
-  ]).optional(),
+  introductionVideo: z.string().optional(),
   courseName: z.string().optional(),
   name: z.string().optional(),
   category: z.string().optional(),

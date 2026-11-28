@@ -8,6 +8,7 @@ import { getBaseCurrency } from "../utils/currencyHelper.js";
 import iso6391 from "iso-639-1";
 import { buildTeacherCoursePricing, computeSlotBaseAmountUSD, getUsdToCurrencyRateOrThrow, roundMoney2 } from "../utils/pricingHelper.js";
 import Settings from "../models/settingsModel.js";
+import { uploadVideoToCloudinary } from "./lectureController.js";
 
 /**
  * Helper: Calculate and attach total public pricing (teacher price + admin platform fee)
@@ -1129,6 +1130,44 @@ export const getCourseTeachersBySlug = async (req, res, next) => {
     );
 
     res.json({ teachers: teachersData, count: teachersData.length });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Teacher: Upload intro video for a course
+ */
+export const uploadTeacherIntroVideo = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No video file provided" });
+    }
+
+    const { id } = req.params; // teacherCourse ID (optional)
+    const teacherId = req.user.id;
+
+    const result = await uploadVideoToCloudinary(req.file.buffer, req.file.originalname);
+    const durationMinutes = result.duration ? Math.round((result.duration / 60) * 10) / 10 : 0;
+    const videoUrl = result.secure_url || result.url;
+
+    // If teacherCourse id is provided, update that course record directly
+    if (id && mongoose.Types.ObjectId.isValid(id)) {
+      const tc = await TeacherCourse.findOne({ _id: id, teacherId });
+      if (tc) {
+        tc.introductionVideo = videoUrl;
+        await tc.save();
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Intro video uploaded successfully",
+      videoUrl,
+      videoPublicId: result.public_id,
+      videoDuration: durationMinutes,
+      bytes: result.bytes,
+    });
   } catch (err) {
     next(err);
   }

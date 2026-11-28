@@ -574,6 +574,106 @@ export const TeacherCourseJoinAPI = {
     apiFetch<{ message: string }>(`/teacher/my-courses/${id}`, {
       method: "DELETE",
     }),
+  uploadIntroVideo: (file: File, teacherCourseId?: string, onProgress?: (percent: number) => void) => {
+    return new Promise<{ videoUrl: string; videoDuration: number; message: string }>(
+      (resolve, reject) => {
+        const cloudName = import.meta.env.VITE_APP_CLOUD_NAME || "di4pzesyi";
+        const uploadPreset = import.meta.env.VITE_APP_CLOUDINARY_UPLOAD_PRESET || "VOLTOMATIC_CLOUDINARY_UPLOAD_PRESET";
+
+        const uploadViaBackend = () => {
+          const token = getToken();
+          const formData = new FormData();
+          formData.append("video", file);
+          const xhr = new XMLHttpRequest();
+          const endpoint = teacherCourseId
+            ? `${API_URL}/teacher/my-courses/${teacherCourseId}/upload-intro-video`
+            : `${API_URL}/teacher/upload-intro-video`;
+          xhr.open("POST", endpoint);
+          if (token) {
+            xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+          }
+
+          if (xhr.upload && onProgress) {
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                onProgress(percent);
+              }
+            };
+          }
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                resolve(data);
+              } catch (err) {
+                reject(err);
+              }
+            } else {
+              try {
+                const errorData = JSON.parse(xhr.responseText);
+                reject(new Error(errorData.message || errorData.error?.message || `Upload failed with status ${xhr.status}`));
+              } catch {
+                reject(new Error(`Upload failed with status ${xhr.status}`));
+              }
+            }
+          };
+
+          xhr.onerror = () => reject(new Error("Network error during video upload"));
+          xhr.send(formData);
+        };
+
+        // Try direct Cloudinary CDN upload first with verified upload preset
+        if (cloudName && uploadPreset) {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("upload_preset", uploadPreset);
+          formData.append("folder", "edunyte/teacher_intro_videos");
+
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`);
+
+          if (xhr.upload && onProgress) {
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                onProgress(percent);
+              }
+            };
+          }
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                const videoUrl = data.secure_url || data.url;
+                const videoDuration = data.duration ? Math.round((data.duration / 60) * 10) / 10 : 0;
+                if (teacherCourseId) {
+                  TeacherCourseJoinAPI.updateCourse(teacherCourseId, { introductionVideo: videoUrl })
+                    .catch((err) => console.warn("Failed to auto-save introductionVideo:", err));
+                }
+                resolve({
+                  videoUrl,
+                  videoDuration,
+                  message: "Video uploaded successfully to CDN",
+                });
+              } catch {
+                uploadViaBackend();
+              }
+            } else {
+              uploadViaBackend();
+            }
+          };
+
+          xhr.onerror = () => uploadViaBackend();
+          xhr.send(formData);
+        } else {
+          uploadViaBackend();
+        }
+      }
+    );
+  },
 };
 
 export const TeacherCourseAPI = TeacherCourseJoinAPI;
