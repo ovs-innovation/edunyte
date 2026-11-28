@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import DashboardBannerTwo from "../../dashboard-common/DashboardBannerTwo";
 import DashboardSidebarTwo from "../../dashboard-common/DashboardSidebarTwo";
 import {
@@ -37,6 +38,7 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionSuccessMsg, setSubmissionSuccessMsg] = useState("");
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   useEffect(() => {
     loadAssignments();
@@ -146,19 +148,21 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
     }
   };
 
-  const handleSubmitAttempt = async (e: React.FormEvent) => {
+  const handleSubmitAttempt = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAssignment) return;
 
     if (selectedAssignment.type === "homework" && !homeworkText.trim() && homeworkAttachments.length === 0) {
-      alert("Please provide a written response or upload a file for your homework.");
+      toast.warning("Please provide a written response or upload a file for your homework.");
       return;
     }
 
-    if (!window.confirm("Are you sure you want to submit your work? You cannot edit it after submitting.")) {
-      return;
-    }
+    // Open custom in-app confirmation modal
+    setShowConfirmModal(true);
+  };
 
+  const executeSubmitAttempt = async () => {
+    if (!selectedAssignment) return;
     setIsSubmitting(true);
     try {
       const payload: any = {
@@ -168,14 +172,17 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
       };
 
       const res = await submitAssignment(selectedAssignment._id, payload);
+      toast.success(res.message || "Submitted successfully!");
       setSubmissionSuccessMsg(res.message || "Submitted successfully!");
+
+      setShowConfirmModal(false);
 
       // Refresh details
       const updatedDetails = await getStudentAssignmentDetails(selectedAssignment._id);
       setModalDetails(updatedDetails);
       loadAssignments();
     } catch (err: any) {
-      alert(err.message || "Submission failed");
+      toast.error(err.message || "Submission failed");
     } finally {
       setIsSubmitting(false);
     }
@@ -983,6 +990,131 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                     </div>
                   </form>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= BEAUTIFUL CONFIRMATION POPUP MODAL ================= */}
+      {showConfirmModal && (
+        <div
+          className="modal fade show d-block"
+          tabIndex={-1}
+          style={{
+            backgroundColor: "rgba(15, 23, 42, 0.72)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+            zIndex: 1070,
+          }}
+        >
+          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: "440px" }}>
+            <div
+              className="modal-content border-0 p-4 text-center"
+              style={{
+                borderRadius: "20px",
+                backgroundColor: "#ffffff",
+                boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+              }}
+            >
+              {/* Animated / styled Icon */}
+              <div
+                className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                style={{
+                  width: "68px",
+                  height: "68px",
+                  backgroundColor: selectedAssignment?.type === "test" ? "#ede9fe" : "#e0f2fe",
+                  color: selectedAssignment?.type === "test" ? "#7c3aed" : "#0284c7",
+                  boxShadow: selectedAssignment?.type === "test"
+                    ? "0 0 0 8px rgba(124, 58, 237, 0.1)"
+                    : "0 0 0 8px rgba(2, 132, 199, 0.1)",
+                }}
+              >
+                <i
+                  className={selectedAssignment?.type === "test" ? "fas fa-flag-checkered fa-2x" : "fas fa-paper-plane fa-2x"}
+                ></i>
+              </div>
+
+              {/* Title */}
+              <h4 className="fw-bold mb-2 text-dark" style={{ fontSize: "20px" }}>
+                {selectedAssignment?.type === "test" ? "Submit Test Assessment?" : "Submit Homework?"}
+              </h4>
+
+              {/* Dynamic Summary info */}
+              {selectedAssignment?.type === "test" && (
+                <div
+                  className="p-3 rounded-3 mb-3 text-start w-100"
+                  style={{ backgroundColor: "#f8fafc", border: "1px solid #e2e8f0" }}
+                >
+                  <div className="d-flex justify-content-between small text-muted mb-1">
+                    <span>Questions Answered:</span>
+                    <strong className="text-dark">
+                      {testAnswers.filter((a) => a.selectedOption || a.textAnswer?.trim()).length} of {modalDetails?.assignment?.questions?.length || 0}
+                    </strong>
+                  </div>
+                  {timeRemaining !== null && (
+                    <div className="d-flex justify-content-between small text-muted">
+                      <span>Time Remaining:</span>
+                      <strong className="text-primary">{formatTimer(timeRemaining)}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Description / Notice */}
+              <p className="text-secondary small mb-4" style={{ lineHeight: "1.5" }}>
+                Are you sure you want to finalize and submit your work?{" "}
+                <span className="text-danger fw-semibold d-block mt-1">
+                  Once submitted, your answers cannot be edited or retaken.
+                </span>
+              </p>
+
+              {/* Buttons */}
+              <div className="d-flex gap-2 justify-content-center">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  className="btn btn-light px-4 py-2"
+                  style={{
+                    borderRadius: "10px",
+                    fontWeight: 600,
+                    fontSize: "14px",
+                    border: "1px solid #cbd5e1",
+                    color: "#475569",
+                  }}
+                  onClick={() => setShowConfirmModal(false)}
+                >
+                  Review Answers
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  className="btn px-4 py-2 text-white d-flex align-items-center gap-2"
+                  style={{
+                    borderRadius: "10px",
+                    fontWeight: 600,
+                    fontSize: "14px",
+                    background: selectedAssignment?.type === "test"
+                      ? "linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)"
+                      : "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
+                    border: "none",
+                    boxShadow: "0 4px 14px rgba(99, 102, 241, 0.35)",
+                  }}
+                  onClick={executeSubmitAttempt}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm"></span>
+                      <span>Submitting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-check"></i>
+                      <span>Yes, Submit Now</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>

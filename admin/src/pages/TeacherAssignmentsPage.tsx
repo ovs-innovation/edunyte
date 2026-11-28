@@ -54,10 +54,12 @@ import {
 } from "@/lib/api";
 import { getLanguageValue } from "@/lib/languageHelper";
 import { useToast } from "@/hooks/use-toast";
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { cn } from "@/lib/utils";
 
 export default function TeacherAssignmentsPage() {
   const { toast } = useToast();
+  const { confirm, ConfirmDialog } = useConfirmDialog();
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>("all");
@@ -351,7 +353,13 @@ export default function TeacherAssignmentsPage() {
   };
 
   const handleDeleteAssignment = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this assignment and all its submissions?")) return;
+    const ok = await confirm({
+      title: "Delete Assignment?",
+      description: "Are you sure you want to delete this assignment and all its submissions? This action cannot be undone.",
+      confirmText: "Delete",
+      variant: "destructive",
+    });
+    if (!ok) return;
     try {
       await AssignmentsAPI.delete(id);
       toast({ title: "Assignment deleted" });
@@ -1288,6 +1296,9 @@ export default function TeacherAssignmentsPage() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* In-app confirmation dialog */}
+        <ConfirmDialog />
       </div>
     </AdminLayout>
   );
