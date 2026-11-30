@@ -1328,20 +1328,6 @@ const TeachersSelection = () => {
                           }}
                         >
                           <div className="d-flex flex-column align-items-end gap-2">
-                            <button
-                              className="btn-neon-primary w-100"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleBookTrial(teacher);
-                              }}
-                              style={{
-                                fontSize: '13px',
-                                padding: '12px 20px',
-                                borderRadius: '12px',
-                              }}
-                            >
-                              {t('common.book_trial_lesson')}
-                            </button>
                             {teacher.introductionVideo && (
                               <button
                                 className="btn-neon-outline w-100 d-flex align-items-center justify-content-center gap-1.5"
@@ -1595,7 +1581,7 @@ const TeachersSelection = () => {
                               className="btn-neon-primary d-flex align-items-center justify-content-center gap-2 shadow-sm"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleBookTrial(teacher);
+                                handleViewSchedule(teacher);
                               }}
                               style={{
                                 minHeight: '44px',
@@ -1605,8 +1591,8 @@ const TeachersSelection = () => {
                                 padding: '8px 14px',
                               }}
                             >
-                              <i className="fas fa-calendar-check" style={{ fontSize: '14px' }}></i>
-                              <span>{t('common.book_trial_lesson')}</span>
+                              <i className="fas fa-calendar-alt" style={{ fontSize: '14px' }}></i>
+                              <span>{t('common.view_full_schedule', 'View Schedule')}</span>
                             </button>
                           </div>
                         </div>
@@ -1865,11 +1851,11 @@ const TeachersSelection = () => {
                       className="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-flex align-items-center gap-2"
                       onClick={() => {
                         setVideoModalOpen(false);
-                        handleBookTrial(videoTeacher);
+                        handleViewSchedule(videoTeacher);
                       }}
                     >
-                      <i className="fas fa-calendar-check"></i>
-                      <span>{t('common.book_trial_lesson', 'Book Trial / Enroll')}</span>
+                      <i className="fas fa-calendar-alt"></i>
+                      <span>{t('common.view_full_schedule', 'View Schedule')}</span>
                     </button>
                   </div>
                 </div>
