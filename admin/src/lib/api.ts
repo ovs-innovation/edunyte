@@ -820,6 +820,10 @@ export interface ApiBooking {
   cancellationReason?: string;
   studentNotes: string;
   teacherNotes: string;
+  recordingUrl?: string;
+  recordingDuration?: number;
+  recordedAt?: string;
+  recordingNotes?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -884,6 +888,9 @@ export const BookingAPI = {
     meetingUrl?: string;
     meetingId?: string;
     meetingPassword?: string;
+    recordingUrl?: string;
+    recordingDuration?: number;
+    recordingNotes?: string;
   }) =>
     apiFetch<{ booking: ApiBooking; message: string }>(`/teacher/bookings/${id}/meeting`, {
       method: "PATCH",
@@ -924,11 +931,112 @@ export const BookingAPI = {
     meetingUrl?: string;
     meetingId?: string;
     meetingPassword?: string;
+    recordingUrl?: string;
+    recordingDuration?: number;
+    recordingNotes?: string;
   }) =>
     apiFetch<{ booking: ApiBooking; message: string }>(`/admin/courses/live-bookings/${id}/meeting`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  uploadRecording: (bookingId: string, file: File, isAdmin = false, onProgress?: (percent: number) => void) => {
+    return new Promise<{ recordingUrl: string; recordingDuration: number; booking: ApiBooking; message: string }>(
+      (resolve, reject) => {
+        const cloudName = import.meta.env.VITE_APP_CLOUD_NAME || "di4pzesyi";
+        const uploadPreset = import.meta.env.VITE_APP_CLOUDINARY_UPLOAD_PRESET || "VOLTOMATIC_CLOUDINARY_UPLOAD_PRESET";
+
+        const uploadViaBackend = () => {
+          const token = getToken();
+          const formData = new FormData();
+          formData.append("video", file);
+          const xhr = new XMLHttpRequest();
+          const endpoint = isAdmin
+            ? `${API_URL}/admin/courses/live-bookings/${bookingId}/recording/upload`
+            : `${API_URL}/teacher/bookings/${bookingId}/recording/upload`;
+          xhr.open("POST", endpoint);
+          if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+          if (xhr.upload && onProgress) {
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                onProgress(Math.round((e.loaded / e.total) * 100));
+              }
+            };
+          }
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                resolve(JSON.parse(xhr.responseText));
+              } catch (err) {
+                reject(err);
+              }
+            } else {
+              try {
+                const errorData = JSON.parse(xhr.responseText);
+                reject(new Error(errorData.message || `Upload failed with status ${xhr.status}`));
+              } catch {
+                reject(new Error(`Upload failed with status ${xhr.status}`));
+              }
+            }
+          };
+
+          xhr.onerror = () => reject(new Error("Network error during recording upload"));
+          xhr.send(formData);
+        };
+
+        if (cloudName && uploadPreset) {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("upload_preset", uploadPreset);
+          formData.append("folder", "edunyte/session_recordings");
+
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`);
+
+          if (xhr.upload && onProgress) {
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                onProgress(Math.round((e.loaded / e.total) * 100));
+              }
+            };
+          }
+
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                const recordingUrl = data.secure_url || data.url;
+                const recordingDuration = data.duration ? Math.round((data.duration / 60) * 10) / 10 : 0;
+                const updateFn = isAdmin ? BookingAPI.adminUpdateMeetingDetails : BookingAPI.updateMeetingDetails;
+                updateFn(bookingId, { recordingUrl, recordingDuration })
+                  .then((res) => {
+                    resolve({
+                      recordingUrl,
+                      recordingDuration,
+                      booking: res.booking,
+                      message: "Recording uploaded and saved successfully",
+                    });
+                  })
+                  .catch(() => {
+                    uploadViaBackend();
+                  });
+              } catch {
+                uploadViaBackend();
+              }
+            } else {
+              uploadViaBackend();
+            }
+          };
+
+          xhr.onerror = () => uploadViaBackend();
+          xhr.send(formData);
+        } else {
+          uploadViaBackend();
+        }
+      }
+    );
+  },
 };
 
 // ==================== Lecture Management APIs ====================
@@ -940,6 +1048,8 @@ export interface ApiLiveMeeting {
   scheduledAt?: string | null;
   duration?: number;
   status: "scheduled" | "live" | "completed" | "cancelled";
+  recordingUrl?: string;
+  recordingDuration?: number;
 }
 
 export interface ApiLecture {

@@ -23,6 +23,50 @@ const StudentDashboardArea = () => {
   const [view, setView] = useState<'list' | 'calendar'>('list')
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
 
+  // Recording State
+  const [activeRecording, setActiveRecording] = useState<{
+    url: string;
+    teacherName?: string;
+    courseName?: string;
+    date?: string;
+    notes?: string;
+  } | null>(null);
+
+  const getEmbedUrl = (url: string) => {
+    if (!url) return '';
+    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveMatch) {
+      return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+    }
+    const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+    if (ytMatch) {
+      return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    }
+    return url;
+  };
+
+  const isDirectVideo = (url: string) => {
+    if (!url) return false;
+    return (
+      url.includes('res.cloudinary.com') ||
+      url.endsWith('.mp4') ||
+      url.endsWith('.webm') ||
+      url.endsWith('.mov') ||
+      url.includes('/video/upload/')
+    );
+  };
+
+  const handleWatchRecording = (booking: Booking) => {
+    if (!booking.recordingUrl) return;
+    setActiveRecording({
+      url: booking.recordingUrl,
+      teacherName: getTeacherName(booking),
+      courseName: getCourseName(booking),
+      date: new Date(booking.lesson?.scheduledAt || booking.sessionDate).toLocaleDateString(),
+      notes: booking.recordingNotes,
+    });
+  };
+
   // Reschedule States
   const [rescheduleBookingId, setRescheduleBookingId] = useState<string | null>(null);
   const [availableSlots, setAvailableSlots] = useState<any[]>([]);
@@ -634,6 +678,17 @@ const StudentDashboardArea = () => {
                                                   <span>{t('student_dashboard.share_link')}</span>
                                                 </button>
                                               )}
+                                              {booking.recordingUrl && (
+                                                <button
+                                                  className="dropdown-item d-flex align-items-center gap-2 px-3 py-2 text-primary fw-medium"
+                                                  onClick={() => handleWatchRecording(booking)}
+                                                >
+                                                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                    <polygon points="5 3 19 12 5 21 5 3" />
+                                                  </svg>
+                                                  <span>Watch Recording</span>
+                                                </button>
+                                              )}
                                               <button
                                                 className="dropdown-item d-flex align-items-center gap-2 px-3 py-2"
                                                 onClick={() => handleReschedule(booking._id)}
@@ -728,8 +783,21 @@ const StudentDashboardArea = () => {
                                         </div>
                                       </div>
                                     </div>
-                                    <div className="col-md-3 text-md-end">
+                                    <div className="col-md-3 text-md-end d-flex flex-column align-items-md-end justify-content-center gap-2">
                                       <span className="badge bg-secondary">{t('student_dashboard.status_completed')}</span>
+                                      {booking.recordingUrl && (
+                                        <button
+                                          type="button"
+                                          className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 shadow-sm"
+                                          style={{ borderRadius: '20px', padding: '5px 14px', fontSize: '13px', fontWeight: 600 }}
+                                          onClick={() => handleWatchRecording(booking)}
+                                        >
+                                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="me-1">
+                                            <polygon points="5 3 19 12 5 21 5 3" />
+                                          </svg>
+                                          Watch Recording
+                                        </button>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
@@ -921,6 +989,111 @@ const StudentDashboardArea = () => {
                 ) : (
                   'Confirm Reschedule'
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Class Recording Video Cinema Modal */}
+      {activeRecording && (
+        <div
+          className="recording-modal-overlay"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.88)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 1060,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveRecording(null)
+          }}
+        >
+          <div
+            className="recording-modal bg-dark text-white rounded-4 shadow-lg w-100 overflow-hidden"
+            style={{ maxWidth: '920px', display: 'flex', flexDirection: 'column', border: '1px solid rgba(255,255,255,0.12)' }}
+          >
+            <div className="p-3 px-4 border-bottom border-secondary d-flex justify-content-between align-items-center bg-black bg-opacity-50">
+              <div>
+                <h5 className="modal-title fw-bold mb-0 text-white d-flex align-items-center gap-2">
+                  <span className="badge bg-primary px-2.5 py-1" style={{ fontSize: '11px', letterSpacing: '0.5px' }}>RECORDING</span>
+                  <span>{activeRecording.courseName || 'Class Recording'}</span>
+                </h5>
+                <div className="small text-muted mt-1">
+                  {activeRecording.teacherName && <span>Teacher: {activeRecording.teacherName}</span>}
+                  {activeRecording.date && <span className="ms-2">• Date: {activeRecording.date}</span>}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-close btn-close-white"
+                onClick={() => setActiveRecording(null)}
+                aria-label="Close"
+              ></button>
+            </div>
+
+            <div className="p-2 p-md-3 bg-black">
+              <div
+                className="ratio ratio-16x9 rounded-3 overflow-hidden bg-black"
+                style={{ maxHeight: '72vh' }}
+              >
+                {isDirectVideo(activeRecording.url) ? (
+                  <video
+                    src={activeRecording.url}
+                    controls
+                    autoPlay
+                    className="w-100 h-100 object-fit-contain"
+                  />
+                ) : (
+                  <iframe
+                    src={getEmbedUrl(activeRecording.url)}
+                    title="Live Session Recording"
+                    className="w-100 h-100 border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                )}
+              </div>
+
+              {activeRecording.notes && (
+                <div className="mt-3 p-3 rounded-3 bg-white bg-opacity-10 border border-white border-opacity-10 text-white small">
+                  <div className="fw-bold mb-1 text-primary d-flex align-items-center gap-1">
+                    <i className="flaticon-book me-1"></i> Class Notes:
+                  </div>
+                  <p className="mb-0 text-white-50">{activeRecording.notes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 px-4 border-top border-secondary d-flex justify-content-between align-items-center bg-black bg-opacity-50">
+              <a
+                href={activeRecording.url}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1"
+                style={{ fontSize: '12px' }}
+              >
+                Open in Browser
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ms-1">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+              </a>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => setActiveRecording(null)}
+              >
+                Close
               </button>
             </div>
           </div>

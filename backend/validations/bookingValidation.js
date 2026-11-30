@@ -16,8 +16,17 @@ export const updateBookingStatusSchema = z.object({
 
 export const updateBookingMeetingSchema = z.object({
   meetingType: z.enum(["zoom", "google_meet", "teams", "custom"]).optional(),
-  meetingUrl: z.string().url().optional(),
+  meetingUrl: z.string().optional(),
   meetingId: z.string().optional(),
   meetingPassword: z.string().optional(),
+  recordingUrl: z.string().optional(),
+  recordingDuration: z.coerce.number().optional(),
+  recordingNotes: z.string().optional(),
+});
+
+export const updateBookingRecordingSchema = z.object({
+  recordingUrl: z.string().optional().default(""),
+  recordingDuration: z.coerce.number().optional().default(0),
+  recordingNotes: z.string().optional().default(""),
 });
 

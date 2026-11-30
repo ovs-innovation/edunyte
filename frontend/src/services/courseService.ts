@@ -276,6 +276,9 @@ export interface Lecture {
     scheduledAt?: string | null
     duration?: number
     status: string
+    recordingUrl?: string
+    recordingDuration?: number
+    recordedAt?: string
   }
   order: number
   isPreview: boolean

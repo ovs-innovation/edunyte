@@ -18,6 +18,7 @@ import {
 import {
   getAllAdminBookings,
   updateMeetingDetails,
+  uploadBookingRecording,
 } from "../../controllers/bookingController.js";
 import { verifyToken } from "../../middlewares/authMiddleware.js";
 import { requirePermission } from "../../middlewares/permissionMiddleware.js";
@@ -42,6 +43,13 @@ router.patch(
   "/live-bookings/:id/meeting",
   requirePermission("courses.edit"),
   updateMeetingDetails
+);
+
+router.post(
+  "/live-bookings/:id/recording/upload",
+  requirePermission("courses.edit"),
+  videoUpload.single("video"),
+  uploadBookingRecording
 );
 
 // Lecture reordering

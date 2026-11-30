@@ -39,6 +39,8 @@ import {
   VideoOff,
   MoveUp,
   MoveDown,
+  Film,
+  Info,
 } from "lucide-react";
 import { CloudinaryVideoUploader } from "./CloudinaryVideoUploader";
 import { LecturesAPI, ApiLecture, ApiCourse } from "@/lib/api";
@@ -84,9 +86,35 @@ export function ManageLecturesDialog({
     scheduledAt: "",
     duration: 60,
     liveStatus: "scheduled" as "scheduled" | "live" | "completed" | "cancelled",
+    recordingUrl: "",
+    recordingDuration: 0,
     isPreview: false,
     status: "active" as "active" | "draft" | "archived",
   });
+
+  const getEmbedUrl = (url: string) => {
+    if (!url) return '';
+    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveMatch) {
+      return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+    }
+    const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+    if (ytMatch) {
+      return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    }
+    return url;
+  };
+
+  const isDirectVideo = (url: string) => {
+    if (!url) return false;
+    return (
+      url.includes('res.cloudinary.com') ||
+      url.endsWith('.mp4') ||
+      url.endsWith('.webm') ||
+      url.endsWith('.mov') ||
+      url.includes('/video/upload/')
+    );
+  };
 
   const courseTitle = course ? getLanguageValue(course.name) : "Course";
 
@@ -129,6 +157,8 @@ export function ManageLecturesDialog({
       scheduledAt: "",
       duration: 60,
       liveStatus: "scheduled",
+      recordingUrl: "",
+      recordingDuration: 0,
       isPreview: false,
       status: "active",
     });
@@ -158,6 +188,8 @@ export function ManageLecturesDialog({
         : "",
       duration: lecture.liveMeeting?.duration || 60,
       liveStatus: lecture.liveMeeting?.status || "scheduled",
+      recordingUrl: lecture.liveMeeting?.recordingUrl || "",
+      recordingDuration: lecture.liveMeeting?.recordingDuration || lecture.liveMeeting?.duration || 60,
       isPreview: lecture.isPreview || false,
       status: lecture.status || "active",
     });
@@ -212,6 +244,8 @@ export function ManageLecturesDialog({
                 scheduledAt: formData.scheduledAt ? new Date(formData.scheduledAt).toISOString() : null,
                 duration: Number(formData.duration) || 60,
                 status: formData.liveStatus,
+                recordingUrl: formData.recordingUrl.trim() || undefined,
+                recordingDuration: Number(formData.recordingDuration) || undefined,
               }
             : undefined,
         isPreview: formData.isPreview,
@@ -647,6 +681,76 @@ export function ManageLecturesDialog({
                       </Select>
                     </div>
                   </div>
+
+                  {/* Live Class Recording Attachment */}
+                  <div className="rounded-lg border border-border/70 bg-card/60 p-3.5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Film className="h-4 w-4 text-primary" />
+                        <span className="text-xs font-semibold text-foreground">Class Recording (Post-Session)</span>
+                      </div>
+                      {formData.recordingUrl && (
+                        <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-500 border-blue-500/20">
+                          Recording Attached
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="rounded-md bg-blue-500/10 border border-blue-500/20 p-2.5 text-xs text-blue-600 dark:text-blue-400 space-y-1">
+                      <div className="flex items-center gap-1.5 font-medium">
+                        <Info className="h-3.5 w-3.5 shrink-0" />
+                        Google Meet Recording Tip:
+                      </div>
+                      <p className="text-[11px] leading-relaxed">
+                        Google Meet recordings are saved automatically in Google Drive under <strong>Meet Recordings</strong>. Share the link here (ensure access is set to <em>Anyone with link can view</em>) so students can rewatch this class later.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="live-recording-url" className="text-xs font-medium">
+                        Recording Link (Google Drive / Meet / YouTube / MP4)
+                      </Label>
+                      <div className="flex gap-2">
+                        <div className="relative flex-1">
+                          <LinkIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="live-recording-url"
+                            placeholder="https://drive.google.com/file/d/... or video link"
+                            className="pl-9 text-xs"
+                            value={formData.recordingUrl}
+                            onChange={(e) => setFormData({ ...formData, recordingUrl: e.target.value })}
+                          />
+                        </div>
+                        {formData.recordingUrl && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setPreviewVideoUrl(formData.recordingUrl)}
+                            className="gap-1 text-xs"
+                          >
+                            <Play className="h-3.5 w-3.5 text-primary" />
+                            Preview
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="live-recording-duration" className="text-xs font-medium">
+                        Recording Duration (Minutes)
+                      </Label>
+                      <Input
+                        id="live-recording-duration"
+                        type="number"
+                        min="1"
+                        placeholder="60"
+                        className="text-xs max-w-[200px]"
+                        value={formData.recordingDuration || ""}
+                        onChange={(e) => setFormData({ ...formData, recordingDuration: Number(e.target.value) || 0 })}
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -852,6 +956,19 @@ export function ManageLecturesDialog({
                             </>
                           )}
 
+                          {isLive && lecture.liveMeeting?.recordingUrl && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setPreviewVideoUrl(lecture.liveMeeting!.recordingUrl || null)}
+                              className="h-8 gap-1 text-xs bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 dark:text-blue-400"
+                            >
+                              <Play className="h-3.5 w-3.5 fill-current" />
+                              Recording
+                            </Button>
+                          )}
+
                           <Button
                             type="button"
                             size="icon"
@@ -883,15 +1000,25 @@ export function ManageLecturesDialog({
 
       {/* Video Preview Modal */}
       <Dialog open={!!previewVideoUrl} onOpenChange={(open) => !open && setPreviewVideoUrl(null)}>
-        <DialogContent className="max-w-3xl p-4 bg-black/95 border-border">
-          <DialogHeader className="pb-2">
-            <DialogTitle className="text-sm font-medium text-white flex items-center gap-2">
-              <Play className="h-4 w-4 text-primary" /> Video Player
+        <DialogContent className="max-w-4xl p-2 sm:p-4 bg-black/95 text-white border-zinc-800">
+          <DialogHeader className="p-2 pb-0 flex flex-row items-center justify-between">
+            <DialogTitle className="text-base text-zinc-200 flex items-center gap-2">
+              <Play className="h-4 w-4 text-primary" />
+              Recording / Video Player
             </DialogTitle>
           </DialogHeader>
           {previewVideoUrl && (
-            <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
-              <video src={previewVideoUrl} controls autoPlay className="h-full w-full object-contain" />
+            <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black mt-2">
+              {isDirectVideo(previewVideoUrl) ? (
+                <video src={previewVideoUrl} controls autoPlay className="h-full w-full object-contain" />
+              ) : (
+                <iframe
+                  src={getEmbedUrl(previewVideoUrl)}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              )}
             </div>
           )}
         </DialogContent>

@@ -96,6 +96,30 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
     window.open(url, "_blank");
   };
 
+  const getEmbedUrl = (url: string) => {
+    if (!url) return '';
+    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveMatch) {
+      return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+    }
+    const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+    if (ytMatch) {
+      return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    }
+    return url;
+  };
+
+  const isDirectVideo = (url: string) => {
+    if (!url) return false;
+    return (
+      url.includes('res.cloudinary.com') ||
+      url.endsWith('.mp4') ||
+      url.endsWith('.webm') ||
+      url.endsWith('.mov') ||
+      url.includes('/video/upload/')
+    );
+  };
+
   // Group lectures by section
   const sectionsMap = new Map<string, Lecture[]>();
   lectures.forEach((lec) => {
@@ -342,7 +366,8 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                         const isRecorded = item.type === "recorded";
                         const isLive = item.type === "live";
                         const title = getLectureTitle(item);
-                        const hasVideo = isRecorded && !!item.videoUrl;
+                        const hasRecording = isLive && !!item.liveMeeting?.recordingUrl;
+                        const hasVideo = (isRecorded && !!item.videoUrl) || hasRecording;
 
                         return (
                           <li
@@ -366,14 +391,14 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                                   style={{
                                     width: "42px",
                                     height: "42px",
-                                    backgroundColor: "#0d6efd",
+                                    backgroundColor: hasRecording ? "#0d6efd" : "#0d6efd",
                                     color: "#ffffff",
                                   }}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleWatchLecture(item);
                                   }}
-                                  title="Play Lecture Video"
+                                  title={hasRecording ? "Watch Class Recording" : "Play Lecture Video"}
                                 >
                                   <i className="fas fa-play" style={{ fontSize: "12px", marginLeft: "2px" }}></i>
                                 </button>
@@ -415,6 +440,11 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                                     Live Class
                                   </span>
                                 )}
+                                {hasRecording && (
+                                  <span className="badge bg-primary bg-opacity-10 text-primary border-0 small px-2 py-0.5">
+                                    Recording Available
+                                  </span>
+                                )}
                                 {item.isPreview && (
                                   <span className="badge bg-warning bg-opacity-15 text-warning border-0 small px-2 py-0.5">
                                     Free Preview
@@ -448,7 +478,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
 
                             {/* Grid Area: Actions (structured grid on mobile, flex on desktop) */}
                             <div className="lecture-actions-area">
-                              {hasVideo && (
+                              {isRecorded && item.videoUrl && (
                                 <div className="actions-grid-recorded">
                                   <button
                                     type="button"
@@ -466,30 +496,47 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                                 </div>
                               )}
 
-                              {isLive && item.liveMeeting?.meetingUrl && (
-                                <div className="actions-grid-live">
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline-success rounded-pill px-3 py-2 d-flex align-items-center justify-content-center"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleCopyMeet(item.liveMeeting!.meetingUrl);
-                                    }}
-                                    title="Copy Google Meet Link"
-                                  >
-                                    <i className="far fa-copy"></i>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-success rounded-pill px-3.5 py-2 text-white shadow-sm d-flex align-items-center justify-content-center gap-1.5"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleJoinMeet(item.liveMeeting!.meetingUrl);
-                                    }}
-                                  >
-                                    <i className="fas fa-external-link-alt"></i>
-                                    <span>Join Meet</span>
-                                  </button>
+                              {isLive && (
+                                <div className="actions-grid-live d-flex align-items-center gap-2 flex-wrap">
+                                  {item.liveMeeting?.meetingUrl && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-success rounded-pill px-3 py-2 d-flex align-items-center justify-content-center"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleCopyMeet(item.liveMeeting!.meetingUrl);
+                                        }}
+                                        title="Copy Google Meet Link"
+                                      >
+                                        <i className="far fa-copy"></i>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn btn-success rounded-pill px-3.5 py-2 text-white shadow-sm d-flex align-items-center justify-content-center gap-1.5"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleJoinMeet(item.liveMeeting!.meetingUrl);
+                                        }}
+                                      >
+                                        <i className="fas fa-external-link-alt"></i>
+                                        <span>Join Meet</span>
+                                      </button>
+                                    </>
+                                  )}
+                                  {hasRecording && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary rounded-pill px-3.5 py-2 text-white shadow-sm d-flex align-items-center justify-content-center gap-1.5"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleWatchLecture(item);
+                                      }}
+                                    >
+                                      <i className="fas fa-play" style={{ fontSize: "11px" }}></i>
+                                      <span>Watch Class</span>
+                                    </button>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -508,7 +555,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
       {/* Modern Cinema Video Player Modal Portaled to Body */}
       {typeof document !== "undefined" &&
         activeLecture &&
-        activeLecture.videoUrl &&
+        (activeLecture.videoUrl || activeLecture.liveMeeting?.recordingUrl) &&
         createPortal(
           <div
             className="cinema-modal-overlay"
@@ -525,6 +572,8 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                     style={{
                       background: activeLecture.isPreview
                         ? "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)"
+                        : activeLecture.type === "live"
+                        ? "linear-gradient(135deg, #10b981 0%, #059669 100%)"
                         : "linear-gradient(135deg, #0d6efd 0%, #0099ff 100%)",
                       color: "#ffffff",
                       fontSize: "10.5px",
@@ -535,7 +584,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                       borderRadius: "100px",
                     }}
                   >
-                    {activeLecture.isPreview ? "Free Preview" : "Recorded"}
+                    {activeLecture.isPreview ? "Free Preview" : activeLecture.type === "live" ? "Live Recording" : "Recorded"}
                   </span>
 
                   <h5
@@ -554,7 +603,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                     {getLectureTitle(activeLecture)}
                   </h5>
 
-                  {activeLecture.videoDuration ? (
+                  {(activeLecture.videoDuration || activeLecture.liveMeeting?.recordingDuration || activeLecture.liveMeeting?.duration) ? (
                     <span
                       style={{
                         color: "rgba(255, 255, 255, 0.6)",
@@ -568,7 +617,7 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                       }}
                     >
                       <i className="far fa-clock" style={{ fontSize: "10px" }}></i>
-                      {activeLecture.videoDuration} min
+                      {activeLecture.videoDuration || activeLecture.liveMeeting?.recordingDuration || activeLecture.liveMeeting?.duration} min
                     </span>
                   ) : null}
                 </div>
@@ -609,41 +658,45 @@ const Curriculum: React.FC<CurriculumProps> = ({ slug: propSlug }) => {
                   overflow: "hidden",
                 }}
               >
-                {activeLecture.videoUrl.includes("youtube.com") ||
-                activeLecture.videoUrl.includes("youtu.be") ? (
-                  <iframe
-                    src={
-                      activeLecture.videoUrl.includes("watch?v=")
-                        ? activeLecture.videoUrl.replace("watch?v=", "embed/")
-                        : activeLecture.videoUrl
-                    }
-                    title={getLectureTitle(activeLecture)}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      border: "none",
-                      display: "block",
-                    }}
-                  />
-                ) : (
-                  <video
-                    src={activeLecture.videoUrl}
-                    controls
-                    autoPlay
-                    playsInline
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "contain",
-                      outline: "none",
-                      display: "block",
-                    }}
-                  >
-                    Your browser does not support HTML5 video.
-                  </video>
-                )}
+                {(() => {
+                  const mediaUrl = activeLecture.videoUrl || activeLecture.liveMeeting?.recordingUrl || "";
+                  if (!mediaUrl) return null;
+
+                  if (isDirectVideo(mediaUrl)) {
+                    return (
+                      <video
+                        src={mediaUrl}
+                        controls
+                        autoPlay
+                        playsInline
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "contain",
+                          outline: "none",
+                          display: "block",
+                        }}
+                      >
+                        Your browser does not support HTML5 video.
+                      </video>
+                    );
+                  }
+
+                  return (
+                    <iframe
+                      src={getEmbedUrl(mediaUrl)}
+                      title={getLectureTitle(activeLecture)}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        border: "none",
+                        display: "block",
+                      }}
+                    />
+                  );
+                })()}
               </div>
 
               {/* Modal Footer & Tips */}

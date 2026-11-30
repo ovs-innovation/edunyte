@@ -12,6 +12,7 @@ import {
 } from "../utils/pricingHelper.js";
 import { toUTCDate } from "../utils/timezoneHelper.js";
 import { calculateStudentProgress } from "./studentProfileController.js";
+import { uploadVideoToCloudinary } from "./lectureController.js";
 
 /**
  * Booking Controller
@@ -394,7 +395,7 @@ export const updateMeetingDetails = async (req, res, next) => {
     const { id } = req.params;
     const userId = req.user.id;
     const userRole = req.user.role;
-    const { meetingType, meetingUrl, meetingId, meetingPassword } = req.body;
+    const { meetingType, meetingUrl, meetingId, meetingPassword, recordingUrl, recordingDuration, recordingNotes } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ message: "Invalid booking ID" });
@@ -424,6 +425,15 @@ export const updateMeetingDetails = async (req, res, next) => {
     if (meetingId !== undefined) booking.meetingId = meetingId;
     if (meetingPassword !== undefined) booking.meetingPassword = meetingPassword;
 
+    if (recordingUrl !== undefined) {
+      booking.recordingUrl = recordingUrl;
+      if (recordingUrl && !booking.recordedAt) {
+        booking.recordedAt = new Date();
+      }
+    }
+    if (recordingDuration !== undefined) booking.recordingDuration = Number(recordingDuration) || 0;
+    if (recordingNotes !== undefined) booking.recordingNotes = recordingNotes;
+
     await booking.save();
     calculateStudentProgress(booking.studentId).catch((err) => console.error("Error updating student progress:", err));
     await booking.populate([
@@ -434,6 +444,63 @@ export const updateMeetingDetails = async (req, res, next) => {
     ]);
 
     res.json({ booking, message: "Meeting details updated successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Upload booking recording video (Teacher or Admin)
+ */
+export const uploadBookingRecording = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No video file provided" });
+    }
+
+    const { id } = req.params;
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid booking ID" });
+    }
+
+    const booking = await Booking.findById(id);
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    const isTeacher = booking.teacherId.toString() === userId;
+    const isAdmin = userRole === "admin" || userRole === "super_admin";
+
+    if (!isTeacher && !isAdmin) {
+      return res.status(403).json({ message: "Only the teacher or admin can upload recording for this session" });
+    }
+
+    const result = await uploadVideoToCloudinary(req.file.buffer, req.file.originalname);
+    const durationMinutes = result.duration ? Math.round((result.duration / 60) * 10) / 10 : 0;
+    const videoUrl = result.secure_url || result.url;
+
+    booking.recordingUrl = videoUrl;
+    booking.recordingDuration = durationMinutes;
+    booking.recordedAt = new Date();
+    await booking.save();
+
+    await booking.populate([
+      { path: "studentId", select: "name email" },
+      { path: "teacherId", select: "name email" },
+      { path: "courseId", select: "name description" },
+      { path: "languageId", select: "name code" },
+    ]);
+
+    res.status(200).json({
+      success: true,
+      message: "Session recording uploaded successfully",
+      recordingUrl: videoUrl,
+      recordingDuration: durationMinutes,
+      booking,
+    });
   } catch (err) {
     next(err);
   }

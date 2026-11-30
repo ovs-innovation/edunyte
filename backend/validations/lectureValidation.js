@@ -32,6 +32,8 @@ const liveMeetingSchema = z.object({
   scheduledAt: z.union([z.string(), z.date()]).optional().nullable(),
   duration: z.coerce.number().optional().default(60),
   status: z.enum(["scheduled", "live", "completed", "cancelled"]).optional().default("scheduled"),
+  recordingUrl: z.string().optional().default(""),
+  recordingDuration: z.coerce.number().optional().default(0),
 }).optional();
 
 export const createLectureSchema = z.object({

@@ -72,6 +72,19 @@ const lectureSchema = new mongoose.Schema(
         enum: ["scheduled", "live", "completed", "cancelled"],
         default: "scheduled",
       },
+      recordingUrl: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      recordingDuration: {
+        type: Number, // in minutes
+        default: 0,
+      },
+      recordedAt: {
+        type: Date,
+        default: null,
+      },
       reminderSent: {
         type: Boolean,
         default: false,

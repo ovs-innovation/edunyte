@@ -27,6 +27,10 @@ export interface Booking {
   meetingUrl?: string
   meetingType?: string
   meetingId?: string
+  recordingUrl?: string
+  recordingDuration?: number
+  recordedAt?: string
+  recordingNotes?: string
   paymentStatus: string
   status?: string
   createdAt: string

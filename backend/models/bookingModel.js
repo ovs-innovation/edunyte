@@ -123,6 +123,24 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    recordingUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    recordingDuration: {
+      type: Number, // in minutes
+      default: 0,
+    },
+    recordedAt: {
+      type: Date,
+      default: null,
+    },
+    recordingNotes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     cancelledBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
