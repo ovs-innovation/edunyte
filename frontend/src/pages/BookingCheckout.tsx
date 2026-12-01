@@ -140,7 +140,7 @@ const BookingCheckoutPage = () => {
   const [razorpayNotice, setRazorpayNotice] = useState<string | null>(null)
   const [confirmedPayment, setConfirmedPayment] = useState<VerifyPaymentResponse | null>(null)
 
-  const selectedCurrency = useMemo(() => state?.selectedCurrency || (currency && currency !== 'USD' ? currency : 'INR'), [state, currency])
+  const selectedCurrency = useMemo(() => state?.selectedCurrency || currency || 'USD', [state, currency])
 
   // Fetch initial pricing snapshot and Stripe clientSecret (if available)
   useEffect(() => {
@@ -442,7 +442,7 @@ const BookingCheckoutPage = () => {
                   <div className="d-flex justify-content-between mb-2">
                     <span className="text-muted small">Amount Paid:</span>
                     <span className="fw-bold text-success">
-                      ₹{confirmedPayment.amount?.toLocaleString('en-IN') || pricing?.totalAmount} {confirmedPayment.currency || 'INR'}
+                      {formatPrice(confirmedPayment.amount || pricing?.totalAmount || 0, confirmedPayment.currency || selectedCurrency)}
                     </span>
                   </div>
                   <hr className="my-2" />

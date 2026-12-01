@@ -4,7 +4,9 @@ import {
   setSelectedCurrency,
   getExchangeRates,
   convertPrice,
+  convertPriceSync,
   formatPrice,
+  formatConvertedPrice,
   convertAndFormatPrice,
   ExchangeRates,
 } from '../services/currencyService';
@@ -15,9 +17,11 @@ interface UseCurrencyReturn {
   rates: ExchangeRates | null;
   isLoading: boolean;
   error: Error | null;
-  convertPrice: (usdAmount: number, targetCurrency?: string) => Promise<number>;
+  convertPrice: (amount: number, targetCurrency?: string, fromCurrency?: string) => Promise<number>;
+  convertPriceSync: (amount: number, targetCurrency?: string, fromCurrency?: string) => number;
   formatPrice: (amount: number, currency?: string) => string;
-  convertAndFormatPrice: (usdAmount: number, targetCurrency?: string) => Promise<string>;
+  formatConvertedPrice: (amount: number, fromCurrency?: string, targetCurrency?: string) => string;
+  convertAndFormatPrice: (amount: number, targetCurrency?: string, fromCurrency?: string) => Promise<string>;
   refreshRates: () => Promise<void>;
 }
 
@@ -65,8 +69,15 @@ export const useCurrency = (): UseCurrencyReturn => {
   }, []);
 
   const convertPriceFn = useCallback(
-    async (usdAmount: number, targetCurrency?: string) => {
-      return await convertPrice(usdAmount, targetCurrency || currency);
+    async (amount: number, targetCurrency?: string, fromCurrency?: string) => {
+      return await convertPrice(amount, targetCurrency || currency, fromCurrency || 'USD');
+    },
+    [currency]
+  );
+
+  const convertPriceSyncFn = useCallback(
+    (amount: number, targetCurrency?: string, fromCurrency?: string) => {
+      return convertPriceSync(amount, targetCurrency || currency, fromCurrency || 'USD');
     },
     [currency]
   );
@@ -78,9 +89,16 @@ export const useCurrency = (): UseCurrencyReturn => {
     [currency]
   );
 
+  const formatConvertedPriceFn = useCallback(
+    (amount: number, fromCurrency?: string, targetCurrency?: string) => {
+      return formatConvertedPrice(amount, fromCurrency || 'USD', targetCurrency || currency);
+    },
+    [currency]
+  );
+
   const convertAndFormatPriceFn = useCallback(
-    async (usdAmount: number, targetCurrency?: string) => {
-      return await convertAndFormatPrice(usdAmount, targetCurrency || currency);
+    async (amount: number, targetCurrency?: string, fromCurrency?: string) => {
+      return await convertAndFormatPrice(amount, targetCurrency || currency, fromCurrency || 'USD');
     },
     [currency]
   );
@@ -96,7 +114,9 @@ export const useCurrency = (): UseCurrencyReturn => {
     isLoading,
     error,
     convertPrice: convertPriceFn,
+    convertPriceSync: convertPriceSyncFn,
     formatPrice: formatPriceFn,
+    formatConvertedPrice: formatConvertedPriceFn,
     convertAndFormatPrice: convertAndFormatPriceFn,
     refreshRates,
   };

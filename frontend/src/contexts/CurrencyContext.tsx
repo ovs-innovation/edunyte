@@ -1,5 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { getSelectedCurrency, setSelectedCurrency, formatPrice as formatPriceIntl } from '../services/currencyService'
+import {
+  getSelectedCurrency,
+  setSelectedCurrency,
+  formatPrice as formatPriceIntl,
+  convertPrice as convertPriceService,
+  convertPriceSync as convertPriceSyncService,
+  formatConvertedPrice as formatConvertedPriceService,
+  detectAndApplyCountryCurrency,
+} from '../services/currencyService'
 
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP' | 'JPY' | 'AUD' | 'CAD' | 'SGD' | 'AED' | 'SAR' | 'BRL' | 'PLN' | 'UAH'
 
@@ -25,13 +33,14 @@ export const CURRENCIES: Record<CurrencyCode, Currency> = {
   UAH: { code: 'UAH', symbol: '₴', name: 'Ukrainian Hryvnia' },
 }
 
-const LEGACY_STORAGE_KEY = 'app_currency'
-
 interface CurrencyContextType {
   currency: CurrencyCode
   setCurrency: (currency: CurrencyCode) => void
   getCurrencyInfo: () => Currency
-  formatPrice: (amount: number) => string
+  formatPrice: (amount: number, targetCurrency?: string) => string
+  convertPrice: (amount: number, targetCurrency?: string, fromCurrency?: string) => Promise<number>
+  convertPriceSync: (amount: number, targetCurrency?: string, fromCurrency?: string) => number
+  formatConvertedPrice: (amount: number, fromCurrency?: string, targetCurrency?: string) => string
 }
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined)
@@ -51,30 +60,25 @@ interface CurrencyProviderProps {
 export const CurrencyProvider: React.FC<CurrencyProviderProps> = ({ children }) => {
   const getInitialCurrency = (): CurrencyCode => {
     if (typeof window !== 'undefined') {
-      // Prefer the new unified currency key (used by currencyService + currencyChanged event)
       const selected = getSelectedCurrency() as CurrencyCode
-      if (selected && selected !== 'USD' && CURRENCIES[selected]) return selected
-
-      // Backward compatibility: migrate legacy key once
-      const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY) as CurrencyCode
-      if (legacy && legacy !== 'USD' && CURRENCIES[legacy]) {
-        try {
-          setSelectedCurrency(legacy)
-          window.localStorage.removeItem(LEGACY_STORAGE_KEY)
-        } catch {
-          // ignore
-        }
-        return legacy
-      }
+      if (selected && CURRENCIES[selected]) return selected
     }
     return 'INR'
   }
 
   const [currency, setCurrencyState] = useState<CurrencyCode>(getInitialCurrency)
 
+  // Auto-detect country & matching currency on mount if not explicitly chosen
+  useEffect(() => {
+    detectAndApplyCountryCurrency().then((detected) => {
+      if (detected && CURRENCIES[detected as CurrencyCode]) {
+        setCurrencyState(detected as CurrencyCode)
+      }
+    }).catch(() => {})
+  }, [])
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      // Persist via unified currency service (also dispatches currencyChanged event)
       setSelectedCurrency(currency)
     }
   }, [currency])
@@ -97,11 +101,23 @@ export const CurrencyProvider: React.FC<CurrencyProviderProps> = ({ children }) 
   }
 
   const getCurrencyInfo = (): Currency => {
-    return CURRENCIES[currency]
+    return CURRENCIES[currency] || CURRENCIES.INR
   }
 
-  const formatPrice = (amount: number): string => {
-    return formatPriceIntl(amount, currency)
+  const formatPrice = (amount: number, targetCurrency?: string): string => {
+    return formatPriceIntl(amount, targetCurrency || currency)
+  }
+
+  const convertPrice = async (amount: number, targetCurrency?: string, fromCurrency?: string): Promise<number> => {
+    return convertPriceService(amount, targetCurrency || currency, fromCurrency || 'USD')
+  }
+
+  const convertPriceSync = (amount: number, targetCurrency?: string, fromCurrency?: string): number => {
+    return convertPriceSyncService(amount, targetCurrency || currency, fromCurrency || 'USD')
+  }
+
+  const formatConvertedPrice = (amount: number, fromCurrency?: string, targetCurrency?: string): string => {
+    return formatConvertedPriceService(amount, fromCurrency || 'USD', targetCurrency || currency)
   }
 
   return (
@@ -111,6 +127,9 @@ export const CurrencyProvider: React.FC<CurrencyProviderProps> = ({ children }) 
         setCurrency,
         getCurrencyInfo,
         formatPrice,
+        convertPrice,
+        convertPriceSync,
+        formatConvertedPrice,
       }}
     >
       {children}

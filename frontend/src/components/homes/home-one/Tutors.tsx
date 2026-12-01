@@ -17,7 +17,7 @@ const getLocalizedText = (value: any, lang: string = 'en'): string => {
 
 const Tutors = () => {
     const { t, i18n } = useTranslation();
-    const { formatPrice, convertAndFormatPrice } = useCurrency();
+    const { currency, formatPrice, convertAndFormatPrice } = useCurrency();
     const [teachers, setTeachers] = useState<TeacherCourse[]>([]);
     const [displayPrices, setDisplayPrices] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
@@ -58,19 +58,20 @@ const Tutors = () => {
     useEffect(() => {
         teachers.forEach(async (teacher) => {
             const tId = typeof teacher.teacherId === 'object' ? teacher.teacherId._id : teacher.teacherId;
-            const finalPriceINR = teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice;
-            if (teacher.pricing?.teacherCurrency === 'INR' && typeof finalPriceINR === 'number') {
+            const teacherCurrency = teacher.pricing?.teacherCurrency || 'INR';
+            const finalPrice = teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice;
+            if (teacherCurrency === currency && typeof finalPrice === 'number') {
                 setDisplayPrices(prev => ({
                     ...prev,
-                    [tId]: formatPrice(finalPriceINR, 'INR')
+                    [tId]: formatPrice(finalPrice, currency)
                 }));
                 return;
             }
             const priceUSD = typeof teacher.price === 'number' ? teacher.price : (teacher.pricing?.totalPriceUSD ?? teacher.pricing?.basePriceUSD ?? 25);
-            const formatted = await convertAndFormatPrice(priceUSD, 'INR');
+            const formatted = await convertAndFormatPrice(priceUSD, currency, 'USD');
             setDisplayPrices(prev => ({ ...prev, [tId]: formatted }));
         });
-    }, [teachers, convertAndFormatPrice, formatPrice]);
+    }, [teachers, currency, convertAndFormatPrice, formatPrice]);
 
     if (loading) {
         return (
@@ -148,7 +149,7 @@ const Tutors = () => {
                                             </div>
                                         </div>
                                         <div className="text-end">
-                                            <div className="fw-900 text-primary h5 mb-0">{displayPrices[typeof teacher.teacherId === 'object' ? teacher.teacherId._id : teacher.teacherId] || formatPrice(price, 'INR')}</div>
+                                            <div className="fw-900 text-primary h5 mb-0">{displayPrices[typeof teacher.teacherId === 'object' ? teacher.teacherId._id : teacher.teacherId] || formatPrice(price, currency)}</div>
                                             <div className="small opacity-50">{t('home.one.tutors.per_lesson', '/lesson')}</div>
                                         </div>
                                     </div>

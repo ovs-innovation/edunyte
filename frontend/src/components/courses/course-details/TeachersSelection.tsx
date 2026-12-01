@@ -27,7 +27,7 @@ const TeachersSelection = () => {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const { currency: selectedCurrency, convertPrice: convertPriceToSelected, formatPrice: formatPriceSelected } = useCurrency();
+  const { currency: selectedCurrency, convertPrice: convertPriceToSelected, formatPrice: formatPriceSelected, convertPriceSync } = useCurrency();
   const [teachers, setTeachers] = useState<TeacherCourse[]>([]);
   const [filteredTeachers, setFilteredTeachers] = useState<TeacherCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -337,7 +337,8 @@ const TeachersSelection = () => {
       return formatPriceSelected((teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice)!, selectedCurrency);
     }
     const usdAmount = typeof teacher.price === 'number' ? teacher.price : (teacher.pricing?.totalPriceUSD ?? teacher.pricing?.basePriceUSD ?? 0);
-    return formatPriceSelected(usdAmount, selectedCurrency);
+    const syncConverted = convertPriceSync(usdAmount, selectedCurrency, 'USD');
+    return formatPriceSelected(syncConverted, selectedCurrency);
   };
 
   const CountryFlag = ({ code }: { code: string }) => {

@@ -58,3 +58,55 @@ export const convertCurrency = async (req, res, next) => {
   }
 };
 
+const COUNTRY_TO_CURRENCY = {
+  IN: 'INR',
+  US: 'USD',
+  GB: 'GBP',
+  CA: 'CAD',
+  AU: 'AUD',
+  NZ: 'AUD',
+  AE: 'AED',
+  SA: 'SAR',
+  SG: 'SGD',
+  JP: 'JPY',
+  BR: 'BRL',
+  PL: 'PLN',
+  UA: 'UAH',
+  // Eurozone countries
+  DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', BE: 'EUR',
+  PT: 'EUR', GR: 'EUR', AT: 'EUR', IE: 'EUR', FI: 'EUR', SK: 'EUR',
+  EE: 'EUR', LV: 'EUR', LT: 'EUR', SI: 'EUR', CY: 'EUR', MT: 'EUR',
+  LU: 'EUR', HR: 'EUR', CH: 'EUR', SE: 'EUR', NO: 'EUR', DK: 'EUR',
+};
+
+/**
+ * GET /api/currency/detect-country
+ * Detect user's country from CDN/proxy headers and return matching currency
+ */
+export const detectCountryController = async (req, res, next) => {
+  try {
+    let countryCode = (
+      req.headers['cf-ipcountry'] ||
+      req.headers['x-country-code'] ||
+      req.headers['x-geoip-country'] ||
+      req.headers['cloudfront-viewer-country'] ||
+      ''
+    ).toString().toUpperCase().trim();
+
+    if (!countryCode && req.query.country) {
+      countryCode = req.query.country.toString().toUpperCase().trim();
+    }
+
+    const currency = COUNTRY_TO_CURRENCY[countryCode] || (countryCode ? 'USD' : 'INR');
+
+    res.json({
+      success: true,
+      countryCode: countryCode || null,
+      currency,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+

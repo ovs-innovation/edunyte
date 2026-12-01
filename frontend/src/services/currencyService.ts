@@ -26,7 +26,7 @@ export interface CurrencyInfo {
 export const SUPPORTED_CURRENCIES: CurrencyInfo[] = [
   { code: 'INR', name: 'Indian Rupee', symbol: '₹', locale: 'en-IN' },
   { code: 'USD', name: 'US Dollar', symbol: '$', locale: 'en-US' },
-  { code: 'EUR', name: 'Euro', symbol: '€', locale: 'en-EU' },
+  { code: 'EUR', name: 'Euro', symbol: '€', locale: 'en-IE' },
   { code: 'GBP', name: 'British Pound', symbol: '£', locale: 'en-GB' },
   { code: 'JPY', name: 'Japanese Yen', symbol: '¥', locale: 'ja-JP' },
   { code: 'AUD', name: 'Australian Dollar', symbol: 'A$', locale: 'en-AU' },
@@ -34,35 +34,177 @@ export const SUPPORTED_CURRENCIES: CurrencyInfo[] = [
   { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$', locale: 'en-SG' },
   { code: 'AED', name: 'UAE Dirham', symbol: 'د.إ', locale: 'ar-AE' },
   { code: 'SAR', name: 'Saudi Riyal', symbol: '﷼', locale: 'ar-SA' },
+  { code: 'BRL', name: 'Brazilian Real', symbol: 'R$', locale: 'pt-BR' },
+  { code: 'PLN', name: 'Polish Złoty', symbol: 'zł', locale: 'pl-PL' },
+  { code: 'UAH', name: 'Ukrainian Hryvnia', symbol: '₴', locale: 'uk-UA' },
 ];
+
+export const FALLBACK_USD_RATES: Record<string, number> = {
+  USD: 1,
+  INR: 86.5,
+  EUR: 0.92,
+  GBP: 0.79,
+  JPY: 154.0,
+  AUD: 1.55,
+  CAD: 1.40,
+  SGD: 1.34,
+  AED: 3.67,
+  SAR: 3.75,
+  BRL: 5.80,
+  PLN: 4.05,
+  UAH: 41.5,
+};
+
+export const COUNTRY_TO_CURRENCY: Record<string, string> = {
+  IN: 'INR',
+  US: 'USD',
+  GB: 'GBP',
+  CA: 'CAD',
+  AU: 'AUD',
+  NZ: 'AUD',
+  AE: 'AED',
+  SA: 'SAR',
+  SG: 'SGD',
+  JP: 'JPY',
+  BR: 'BRL',
+  PL: 'PLN',
+  UA: 'UAH',
+  DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', BE: 'EUR',
+  PT: 'EUR', GR: 'EUR', AT: 'EUR', IE: 'EUR', FI: 'EUR', SK: 'EUR',
+  EE: 'EUR', LV: 'EUR', LT: 'EUR', SI: 'EUR', CY: 'EUR', MT: 'EUR',
+  LU: 'EUR', HR: 'EUR', CH: 'EUR', SE: 'EUR', NO: 'EUR', DK: 'EUR',
+};
 
 const DEFAULT_CURRENCY = 'INR';
 
 /**
- * Get selected currency from localStorage
+ * Detect local currency based on browser timezone and locale
+ */
+export const detectLocalCurrency = (): string => {
+  if (typeof window === 'undefined') return 'USD';
+
+  // 1. Timezone detection
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz.includes('Kolkata') || tz.includes('Calcutta')) return 'INR';
+    if (tz.startsWith('Europe/London')) return 'GBP';
+    if (tz.startsWith('Asia/Dubai')) return 'AED';
+    if (tz.startsWith('Asia/Riyadh')) return 'SAR';
+    if (tz.startsWith('Asia/Singapore')) return 'SGD';
+    if (tz.startsWith('Asia/Tokyo')) return 'JPY';
+    if (tz.startsWith('America/Sao_Paulo')) return 'BRL';
+    if (tz.startsWith('Europe/Warsaw')) return 'PLN';
+    if (tz.startsWith('Europe/Kiev') || tz.startsWith('Europe/Kyiv')) return 'UAH';
+    if (
+      tz.startsWith('America/Toronto') ||
+      tz.startsWith('America/Vancouver') ||
+      tz.startsWith('America/Montreal') ||
+      tz.startsWith('America/Edmonton') ||
+      tz.startsWith('America/Winnipeg') ||
+      tz.startsWith('America/Halifax')
+    ) return 'CAD';
+    if (tz.startsWith('Australia/')) return 'AUD';
+    if (tz.startsWith('Europe/')) return 'EUR';
+    if (tz.startsWith('America/')) return 'USD';
+  } catch {
+    // ignore
+  }
+
+  // 2. Locale detection
+  try {
+    const lang = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    const upper = lang.toUpperCase();
+    if (upper.includes('-IN') || upper === 'HI' || upper === 'MR' || upper === 'TA' || upper === 'TE') return 'INR';
+    if (upper.includes('-GB')) return 'GBP';
+    if (upper.includes('-US')) return 'USD';
+    if (upper.includes('-CA')) return 'CAD';
+    if (upper.includes('-AU')) return 'AUD';
+    if (upper.includes('-AE')) return 'AED';
+    if (upper.includes('-SA')) return 'SAR';
+    if (upper.includes('-SG')) return 'SGD';
+    if (upper.includes('-JP') || upper === 'JA') return 'JPY';
+    if (upper.includes('-BR') || upper === 'PT') return 'BRL';
+    if (upper.includes('-PL') || upper === 'PL') return 'PLN';
+    if (upper.includes('-UA') || upper === 'UK') return 'UAH';
+    if (['DE', 'FR', 'ES', 'IT', 'NL'].some(l => upper.startsWith(l))) return 'EUR';
+  } catch {
+    // ignore
+  }
+
+  return 'USD';
+};
+
+/**
+ * Get selected currency from localStorage, or auto-detect based on country
  */
 export const getSelectedCurrency = (): string => {
   if (typeof window === 'undefined') return DEFAULT_CURRENCY;
   
   const stored = localStorage.getItem(CURRENCY_STORAGE_KEY);
-  // Default to INR if stored is legacy 'USD' or unset
-  if (stored && stored !== 'USD' && SUPPORTED_CURRENCIES.find(c => c.code === stored)) {
+  if (stored && SUPPORTED_CURRENCIES.find(c => c.code === stored)) {
     return stored;
   }
+
+  // Auto-detect if not set
+  const detected = detectLocalCurrency();
+  if (detected && SUPPORTED_CURRENCIES.find(c => c.code === detected)) {
+    return detected;
+  }
+
   return DEFAULT_CURRENCY;
 };
 
 /**
  * Set selected currency in localStorage
  */
-export const setSelectedCurrency = (currency: string): void => {
+export const setSelectedCurrency = (currency: string, isManual = true): void => {
   if (typeof window === 'undefined') return;
   
   if (SUPPORTED_CURRENCIES.find(c => c.code === currency)) {
     localStorage.setItem(CURRENCY_STORAGE_KEY, currency);
+    if (isManual) {
+      localStorage.setItem('user_manual_currency', 'true');
+    }
     // Dispatch custom event for currency change
     window.dispatchEvent(new CustomEvent('currencyChanged', { detail: { currency } }));
   }
+};
+
+/**
+ * Detect country via backend headers / IP and apply if student hasn't manually set currency
+ */
+export const detectAndApplyCountryCurrency = async (): Promise<string> => {
+  if (typeof window === 'undefined') return 'USD';
+
+  const isManual = localStorage.getItem('user_manual_currency');
+  if (isManual === 'true') {
+    return getSelectedCurrency();
+  }
+
+  // First apply instant local detection
+  const localCur = detectLocalCurrency();
+  const current = localStorage.getItem(CURRENCY_STORAGE_KEY);
+  if (!current && localCur) {
+    setSelectedCurrency(localCur, false);
+  }
+
+  // Then verify with backend geo headers
+  try {
+    const res = await fetch(`${API_BASE_URL}/currency/detect-country`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && data.currency && SUPPORTED_CURRENCIES.find(c => c.code === data.currency)) {
+        if (data.currency !== getSelectedCurrency()) {
+          setSelectedCurrency(data.currency, false);
+          return data.currency;
+        }
+      }
+    }
+  } catch {
+    // Fall back to local detection
+  }
+
+  return getSelectedCurrency();
 };
 
 /**
@@ -173,30 +315,80 @@ export const getExchangeRates = async (forceRefresh = false): Promise<ExchangeRa
 };
 
 /**
- * Convert price from USD (base) to target currency
+ * Convert price from any currency to target currency
  */
-export const convertPrice = async (usdAmount: number, targetCurrency: string): Promise<number> => {
-  if (!usdAmount || usdAmount === 0) return 0;
-  if (targetCurrency === 'USD') {
-    return usdAmount;
+export const convertPrice = async (
+  amount: number,
+  targetCurrency: string = getSelectedCurrency(),
+  fromCurrency: string = 'USD'
+): Promise<number> => {
+  if (!amount || amount === 0) return 0;
+  const toCurr = (targetCurrency || 'USD').toUpperCase();
+  const fromCurr = (fromCurrency || 'USD').toUpperCase();
+  if (fromCurr === toCurr) {
+    return amount;
   }
-  
+
+  let rates: Record<string, number> = FALLBACK_USD_RATES;
   try {
-    const rates = await getExchangeRates();
-    const rate = rates?.rates ? rates.rates[targetCurrency] : undefined;
-    if (rate) {
-      return parseFloat((usdAmount * rate).toFixed(2));
+    const fetched = await getExchangeRates();
+    if (fetched?.rates) {
+      rates = { ...FALLBACK_USD_RATES, ...fetched.rates };
     }
   } catch (err) {
-    console.warn(`Failed to fetch dynamic exchange rate for ${targetCurrency}, using fallback`, err);
+    console.warn(`Failed to fetch dynamic exchange rates, using fallback`, err);
   }
-  
-  // Safe default exchange rate for INR (~83.33 INR per USD)
-  if (targetCurrency === 'INR') {
-    return parseFloat((usdAmount * 83.33).toFixed(2));
+
+  const fromRate = rates[fromCurr] || 1;
+  const toRate = rates[toCurr] || 1;
+
+  const amountInUSD = fromCurr === 'USD' ? amount : amount / fromRate;
+  const finalConverted = toCurr === 'USD' ? amountInUSD : amountInUSD * toRate;
+
+  return parseFloat(finalConverted.toFixed(2));
+};
+
+/**
+ * Synchronous currency conversion (using cached or fallback rates)
+ * Enables instant, flicker-free rendering of converted course prices
+ */
+export const convertPriceSync = (
+  amount: number,
+  targetCurrency: string = getSelectedCurrency(),
+  fromCurrency: string = 'USD'
+): number => {
+  if (!amount || amount === 0) return 0;
+  const toCurr = (targetCurrency || 'USD').toUpperCase();
+  const fromCurr = (fromCurrency || 'USD').toUpperCase();
+  if (fromCurr === toCurr) {
+    return amount;
   }
-  
-  return usdAmount;
+
+  const cached = getCachedExchangeRates();
+  const rates: Record<string, number> = {
+    ...FALLBACK_USD_RATES,
+    ...(cached?.rates || {}),
+  };
+
+  const fromRate = rates[fromCurr] || 1;
+  const toRate = rates[toCurr] || 1;
+
+  const amountInUSD = fromCurr === 'USD' ? amount : amount / fromRate;
+  const finalConverted = toCurr === 'USD' ? amountInUSD : amountInUSD * toRate;
+
+  return parseFloat(finalConverted.toFixed(2));
+};
+
+/**
+ * Synchronous price conversion and localized formatting in one call
+ */
+export const formatConvertedPrice = (
+  amount: number,
+  fromCurrency: string = 'USD',
+  targetCurrency: string = getSelectedCurrency()
+): string => {
+  const converted = convertPriceSync(amount, targetCurrency, fromCurrency);
+  return formatPrice(converted, targetCurrency);
 };
 
 /**
@@ -250,9 +442,10 @@ export const formatPriceCustom = (
  * Convert and format price in one call
  */
 export const convertAndFormatPrice = async (
-  usdAmount: number,
-  targetCurrency: string = getSelectedCurrency()
+  amount: number,
+  targetCurrency: string = getSelectedCurrency(),
+  fromCurrency: string = 'USD'
 ): Promise<string> => {
-  const convertedAmount = await convertPrice(usdAmount, targetCurrency);
+  const convertedAmount = await convertPrice(amount, targetCurrency, fromCurrency);
   return formatPrice(convertedAmount, targetCurrency);
 };

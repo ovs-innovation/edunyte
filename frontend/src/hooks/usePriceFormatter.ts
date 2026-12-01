@@ -1,14 +1,14 @@
 import { useCurrency } from '../contexts/CurrencyContext'
-import { convertPrice } from '../utils/currencyHelper'
+import { convertPriceSync } from '../services/currencyService'
 
 export const usePriceFormatter = () => {
   const { currency, formatPrice } = useCurrency()
 
-  const formatPriceWithConversion = (priceInINR: number): string => {
-    if (!priceInINR || priceInINR === 0) {
+  const formatPriceWithConversion = (price: number, fromCurrency = 'INR'): string => {
+    if (!price || price === 0) {
       return formatPrice(0)
     }
-    const convertedPrice = convertPrice(priceInINR, currency)
+    const convertedPrice = convertPriceSync(price, currency, fromCurrency)
     return formatPrice(convertedPrice)
   }
 
@@ -16,11 +16,11 @@ export const usePriceFormatter = () => {
     return formatPrice(price || 0)
   }
 
-  const getConvertedPrice = (priceInINR: number): number => {
-    if (!priceInINR || priceInINR === 0) {
+  const getConvertedPrice = (price: number, fromCurrency = 'INR'): number => {
+    if (!price || price === 0) {
       return 0
     }
-    return convertPrice(priceInINR, currency)
+    return convertPriceSync(price, currency, fromCurrency)
   }
 
   return {

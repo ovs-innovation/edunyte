@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import DashboardBannerTwo from "../../dashboard-common/DashboardBannerTwo";
 import DashboardSidebarTwo from "../../dashboard-common/DashboardSidebarTwo";
+import { useStudentStats } from "../../../hooks/useStudentStats";
 import {
   getStudentAssignments,
   getStudentAssignmentDetails,
@@ -16,6 +17,7 @@ interface Props {
 }
 
 const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
+  const { totalLessons, completedLessons } = useStudentStats();
   const [assignments, setAssignments] = useState<StudentAssignmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeType, setActiveType] = useState<"all" | "homework" | "test">(defaultTab);
@@ -197,7 +199,7 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
   return (
     <section className="dashboard__area section-pb-120">
       <div className="container">
-        <DashboardBannerTwo />
+        <DashboardBannerTwo totalLessons={totalLessons} completedLessons={completedLessons} />
         <div className="dashboard__inner-wrap">
           <div className="row">
             <DashboardSidebarTwo />
@@ -239,20 +241,31 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                 </div>
 
                 {/* Status Sub-filter pills */}
-                <div className="d-flex gap-2 flex-wrap mb-25">
-                  {["all", "pending", "submitted", "graded"].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setStatusFilter(st)}
-                      className={`btn btn-sm ${
-                        statusFilter === st ? "btn-primary text-white" : "btn-outline-secondary"
-                      }`}
-                      style={{ borderRadius: "20px", padding: "4px 14px", fontSize: "13px" }}
-                    >
-                      {st.charAt(0).toUpperCase() + st.slice(1)}
-                    </button>
-                  ))}
+                <div className="d-flex gap-2 flex-wrap mb-4">
+                  {["all", "pending", "submitted", "graded"].map((st) => {
+                    const isActive = statusFilter === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setStatusFilter(st)}
+                        style={{
+                          borderRadius: "20px",
+                          padding: "6px 16px",
+                          fontSize: "13px",
+                          fontWeight: isActive ? 600 : 500,
+                          border: isActive ? "1px solid #5751e1" : "1px solid #cbd5e1",
+                          backgroundColor: isActive ? "#5751e1" : "#ffffff",
+                          color: isActive ? "#ffffff" : "#475569",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease",
+                          boxShadow: isActive ? "0 2px 6px rgba(87, 81, 225, 0.25)" : "none",
+                        }}
+                      >
+                        {st.charAt(0).toUpperCase() + st.slice(1)}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Content Cards */}
@@ -383,21 +396,29 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenAttemptModal(item)}
-                                className={`btn btn-sm ${
-                                  isGraded
-                                    ? "btn-outline-success"
-                                    : isSubmitted
-                                    ? "btn-outline-info"
-                                    : isTest
-                                    ? "btn-primary"
-                                    : "btn-primary"
-                                }`}
                                 style={{
-                                  borderRadius: "6px",
-                                  fontSize: "12px",
-                                  padding: "6px 14px",
-                                  backgroundColor: isPending ? (isTest ? "#8b5cf6" : "#0284c7") : undefined,
-                                  borderColor: isPending ? (isTest ? "#8b5cf6" : "#0284c7") : undefined,
+                                  borderRadius: "8px",
+                                  fontSize: "13px",
+                                  fontWeight: 600,
+                                  padding: "8px 16px",
+                                  cursor: "pointer",
+                                  boxShadow: "none",
+                                  border: isGraded
+                                    ? "1px solid #16a34a"
+                                    : isSubmitted
+                                    ? "1px solid #0284c7"
+                                    : "none",
+                                  backgroundColor: isPending
+                                    ? isTest
+                                      ? "#7c3aed"
+                                      : "#0284c7"
+                                    : "#ffffff",
+                                  color: isPending
+                                    ? "#ffffff"
+                                    : isGraded
+                                    ? "#16a34a"
+                                    : "#0284c7",
+                                  transition: "all 0.15s ease",
                                 }}
                               >
                                 {isGraded
@@ -557,9 +578,19 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                               href={file.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="btn btn-sm btn-outline-primary"
+                              className="d-inline-flex align-items-center gap-1"
+                              style={{
+                                borderRadius: "8px",
+                                padding: "6px 12px",
+                                fontSize: "13px",
+                                fontWeight: 500,
+                                border: "1px solid #cbd5e1",
+                                backgroundColor: "#ffffff",
+                                color: "#334155",
+                                textDecoration: "none",
+                              }}
                             >
-                              <i className="fas fa-paperclip me-1"></i>
+                              <i className="fas fa-paperclip me-1 text-primary"></i>
                               {file.name || "Solution Attachment"}
                             </a>
                           ))}
@@ -652,8 +683,17 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                               href={att.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1.5"
-                              style={{ borderRadius: "8px", padding: "6px 12px" }}
+                              className="d-inline-flex align-items-center gap-2"
+                              style={{
+                                borderRadius: "8px",
+                                padding: "6px 12px",
+                                fontSize: "13px",
+                                fontWeight: 500,
+                                border: "1px solid #cbd5e1",
+                                backgroundColor: "#ffffff",
+                                color: "#334155",
+                                textDecoration: "none",
+                              }}
                             >
                               <i className="fas fa-download text-primary"></i>
                               <span>{att.name || "Download Resource"}</span>
@@ -955,8 +995,17 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                     >
                       <button
                         type="button"
-                        className="btn btn-outline-secondary btn-sm px-3"
-                        style={{ borderRadius: "8px", fontWeight: 500 }}
+                        style={{
+                          borderRadius: "8px",
+                          fontWeight: 500,
+                          fontSize: "14px",
+                          padding: "8px 18px",
+                          border: "1px solid #cbd5e1",
+                          backgroundColor: "#ffffff",
+                          color: "#475569",
+                          cursor: "pointer",
+                          boxShadow: "none",
+                        }}
                         onClick={() => setIsModalOpen(false)}
                       >
                         Cancel
@@ -964,14 +1013,16 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="btn btn-sm px-4 text-white d-flex align-items-center gap-2"
+                        className="px-4 py-2 text-white d-flex align-items-center gap-2"
                         style={{
                           borderRadius: "8px",
                           fontWeight: 600,
+                          fontSize: "14px",
                           background: selectedAssignment.type === "test"
                             ? "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)"
                             : "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
                           border: "none",
+                          cursor: "pointer",
                           boxShadow: "0 2px 8px rgba(99, 102, 241, 0.25)",
                         }}
                       >
@@ -1074,13 +1125,16 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                 <button
                   type="button"
                   disabled={isSubmitting}
-                  className="btn btn-light px-4 py-2"
+                  className="px-4 py-2"
                   style={{
                     borderRadius: "10px",
                     fontWeight: 600,
                     fontSize: "14px",
                     border: "1px solid #cbd5e1",
+                    backgroundColor: "#f8fafc",
                     color: "#475569",
+                    cursor: "pointer",
+                    boxShadow: "none",
                   }}
                   onClick={() => setShowConfirmModal(false)}
                 >
@@ -1090,7 +1144,7 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                 <button
                   type="button"
                   disabled={isSubmitting}
-                  className="btn px-4 py-2 text-white d-flex align-items-center gap-2"
+                  className="px-4 py-2 text-white d-flex align-items-center gap-2"
                   style={{
                     borderRadius: "10px",
                     fontWeight: 600,
@@ -1099,6 +1153,7 @@ const StudentAssignmentsArea: React.FC<Props> = ({ defaultTab = "all" }) => {
                       ? "linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)"
                       : "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
                     border: "none",
+                    cursor: "pointer",
                     boxShadow: "0 4px 14px rgba(99, 102, 241, 0.35)",
                   }}
                   onClick={executeSubmitAttempt}

@@ -4,12 +4,14 @@ import { fetchCourseTeachers, type TeacherCourse } from '../../../services/cours
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useWishlist } from '../../../contexts/WishlistContext';
+import { useCurrency } from '../../../contexts/CurrencyContext';
 
 const TeachersList = () => {
   const { slug } = useParams<{ slug: string }>();
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const { toggleWishlist, isInWishlist } = useWishlist();
+  const { currency: selectedCurrency, formatPrice: formatPriceSelected, convertPriceSync } = useCurrency();
   const navigate = useNavigate();
   const [teachers, setTeachers] = useState<TeacherCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,12 +34,19 @@ const TeachersList = () => {
     loadTeachers();
   }, [slug, t]);
 
-  const formatPrice = (price: number, currency: string) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: currency || 'INR',
-      minimumFractionDigits: 0,
-    }).format(price);
+  const getFormattedTeacherPrice = (teacher: TeacherCourse) => {
+    if (teacher.pricing?.teacherCurrency === selectedCurrency && typeof (teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice) === 'number') {
+      return formatPriceSelected((teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice)!, selectedCurrency);
+    }
+    const teacherCurrency = teacher.pricing?.teacherCurrency;
+    const teacherAmount = teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice;
+    if (teacherCurrency && typeof teacherAmount === 'number') {
+      const syncConverted = convertPriceSync(teacherAmount, selectedCurrency, teacherCurrency);
+      return formatPriceSelected(syncConverted, selectedCurrency);
+    }
+    const usdAmount = typeof teacher.price === 'number' ? teacher.price : (teacher.pricing?.totalPriceUSD ?? teacher.pricing?.basePriceUSD ?? 0);
+    const syncConverted = convertPriceSync(usdAmount, selectedCurrency, 'USD');
+    return formatPriceSelected(syncConverted, selectedCurrency);
   };
 
   const formatDate = (dateString: string) => {
@@ -273,16 +282,7 @@ const TeachersList = () => {
                   <div className="mb-4">
                     <div className="d-flex align-items-center justify-content-end">
                     <div className="h3 mb-0 fw-bold text-primary">
-                      {formatPrice(
-                        (teacher.pricing?.teacherCurrency === 'INR' && typeof (teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice) === 'number')
-                          ? (teacher.pricing?.totalPrice ?? teacher.pricing?.teacherPrice)
-                          : typeof teacher.price === 'number'
-                            ? teacher.price * 83.33
-                            : typeof (teacher?.pricing?.totalPriceUSD ?? teacher?.pricing?.basePriceUSD) === 'number'
-                              ? (teacher.pricing.totalPriceUSD ?? teacher.pricing.basePriceUSD) * 83.33
-                              : 0,
-                        'INR'
-                      )}
+                      {getFormattedTeacherPrice(teacher)}
                     </div>
                     <button 
                          className="btn p-0 border-0 bg-transparent"

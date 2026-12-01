@@ -11,7 +11,7 @@ import { TranslatedContent } from '../../common/TranslatedContent';
 
 const CourseArea = () => {
    const { t } = useTranslation();
-   const { formatPriceDirect } = usePriceFormatter();
+   const { formatPriceWithConversion } = usePriceFormatter();
    const [searchParams, setSearchParams] = useSearchParams();
    const categoryId = searchParams.get('category');
    const searchQuery = searchParams.get('search');
@@ -163,11 +163,11 @@ const CourseArea = () => {
                                              </Link>
                                              <div className="price fw-900 text-primary">
                                                 {typeof item.price === 'number' && item.price > 0 ? (
-                                                   formatPriceDirect(item.price)
+                                                   formatPriceWithConversion(item.price, (item as any).currency || 'INR')
                                                 ) : item.hasTeachers === false ? (
                                                    <span className="small text-muted fw-normal" style={{ fontSize: '0.8rem' }}>Coming Soon</span>
                                                 ) : (
-                                                   formatPriceDirect(item.price || 0)
+                                                   formatPriceWithConversion(item.price || 0, (item as any).currency || 'INR')
                                                 )}
                                              </div>
                                           </div>
@@ -223,11 +223,11 @@ const CourseArea = () => {
                                                    <Link to={`/course/${item.slug || item.courseId || item._id}${item.teacherId ? `?teacher=${item.teacherId}` : ""}`} className="btn-neon-primary py-2 px-4">{t('common.book_session') || 'Book Now'}</Link>
                                                    <span className="fw-900 text-primary">
                                                       {typeof item.price === 'number' && item.price > 0 ? (
-                                                         formatPriceDirect(item.price)
+                                                         formatPriceWithConversion(item.price, (item as any).currency || 'INR')
                                                       ) : item.hasTeachers === false ? (
                                                          <span className="small text-muted fw-normal" style={{ fontSize: '0.8rem' }}>Coming Soon</span>
                                                       ) : (
-                                                         formatPriceDirect(item.price || 0)
+                                                         formatPriceWithConversion(item.price || 0, (item as any).currency || 'INR')
                                                       )}
                                                    </span>
                                                 </div>

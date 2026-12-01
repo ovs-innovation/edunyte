@@ -11,7 +11,7 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ introVideoUrl, courseImage }: SidebarProps) => {
-   const { formatPriceDirect } = usePriceFormatter();
+   const { formatPriceWithConversion } = usePriceFormatter();
 
    const [isVideoOpen, setIsVideoOpen] = useState(false);
 
@@ -34,7 +34,7 @@ const Sidebar = ({ introVideoUrl, courseImage }: SidebarProps) => {
                </div>
                <div className="courses__cost-wrap">
                   <span>This Course Fee:</span>
-                  <h2 className="title">{formatPriceDirect(18)} <del>{formatPriceDirect(32)}</del></h2>
+                  <h2 className="title">{formatPriceWithConversion(18, 'USD')} <del>{formatPriceWithConversion(32, 'USD')}</del></h2>
                </div>
                <div className="courses__information-wrap">
                   <h5 className="title">Course includes:</h5>
