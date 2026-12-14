@@ -63,6 +63,9 @@ const FooterTwo = ({ style }: FooterTwoProps) => {
                         </ul>
                      </div>
                   </div>
+                  <div className="col-12 text-center mt-3">
+                     <p className="m-0" style={{ color: '#64748B', fontWeight: 500 }}>Developed by Vastora Tech</p>
+                  </div>
                </div>
             </div>
          </div>

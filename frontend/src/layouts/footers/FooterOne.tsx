@@ -86,6 +86,9 @@ const FooterOne = ({ style, style_2 }: any) => {
                         </ul>
                      </div>
                   </div>
+                  <div className="col-12 text-center mt-3">
+                     <p className="small m-0" style={{ color: '#64748B', fontWeight: 500 }}>Developed by Vastora Tech</p>
+                  </div>
                </div>
             </div>
          </div>
